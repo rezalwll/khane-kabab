@@ -1,20 +1,14 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart, Plus } from 'lucide-react';
+import { Heart, ShoppingCart } from 'lucide-react';
 import { formatPrice } from '@/lib/format-price';
 import { useCart } from '@/stores/cart-store';
 import { useFavorites } from '@/stores/favorites-store';
 import { useToastStore } from '@/stores/toast-store';
 import type { Food } from '@/types/food';
 
-export function FoodCard({
-  food,
-  compact = false,
-}: {
-  food: Food;
-  compact?: boolean;
-}) {
+export function FoodCard({ food }: { food: Food }) {
   const addItem = useCart((state) => state.addItem);
   const toggleFavorite = useFavorites((state) => state.toggleFavorite);
   const favorite = useFavorites((state) => state.ids.includes(food.id));
@@ -28,9 +22,7 @@ export function FoodCard({
     showToast(favorite ? 'از علاقه‌مندی‌ها حذف شد' : 'به علاقه‌مندی‌ها اضافه شد');
   };
   return (
-    <article
-      className={`food-card ${compact ? 'compact-card' : ''} ${!food.available ? 'unavailable' : ''}`}
-    >
+    <article className={food.available ? 'food-card' : 'food-card unavailable'}>
       <div className="food-media">
         <Link
           href={`/menu/${food.slug}`}
@@ -44,7 +36,6 @@ export function FoodCard({
             unoptimized
             sizes="(max-width: 640px) 42vw, (max-width: 1000px) 45vw, 360px"
           />
-          {food.tags[0] && <span>{food.tags[0]}</span>}
           {!food.available && <b>فعلاً ناموجود</b>}
         </Link>
         <button
@@ -70,7 +61,8 @@ export function FoodCard({
             onClick={addFood}
             aria-label={`افزودن ${food.title} به سبد`}
           >
-            <Plus />
+            <ShoppingCart size={18} />{' '}
+            {food.available ? 'افزودن به سبد' : 'ناموجود'}
           </button>
         </div>
       </div>

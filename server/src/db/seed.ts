@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.js';
 import { createDatabase } from './client.js';
 import {
@@ -22,12 +22,51 @@ await db.transaction(async (tx) => {
   const [existingProducts] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(products);
-  const [existingCategories] = await tx.select({count:sql<number>`count(*)::int`}).from(categories);
-  const [existingSettings] = await tx.select({count:sql<number>`count(*)::int`}).from(restaurantSettings);
-  if (((existingProducts?.count??0)+(existingCategories?.count??0)+(existingSettings?.count??0)) > 0 && !env.ALLOW_SEED_OVERWRITE)
+  const [existingCategories] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(categories);
+  const [existingSettings] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(restaurantSettings);
+  if (
+    (existingProducts?.count ?? 0) +
+      (existingCategories?.count ?? 0) +
+      (existingSettings?.count ?? 0) >
+      0 &&
+    !env.ALLOW_SEED_OVERWRITE
+  )
     throw new Error(
       'Initial seed refused: operational catalog data already exists. Set ALLOW_SEED_OVERWRITE=true only for an intentional reset/update.',
     );
+  // Retire only the former demo catalog, keeping order references intact.
+  if (env.ALLOW_SEED_OVERWRITE) {
+    await tx
+      .update(products)
+      .set({ isActive: false })
+      .where(
+        inArray(products.slug, [
+          'koobideh-special',
+          'chenjeh',
+          'baghali-mahiche',
+          'mirza-ghasemi',
+          'kashk-bademjan',
+        ]),
+      );
+    await tx
+      .update(optionGroups)
+      .set({ isActive: false })
+      .where(
+        inArray(optionGroups.name, [
+          'افزودنی‌های کباب‌ها',
+          'افزودنی‌های جوجه',
+          'افزودنی‌های خورشت‌ها',
+          'افزودنی‌های پلوها',
+          'افزودنی‌های پیش‌غذا',
+          'افزودنی‌های سالاد',
+          'افزودنی‌های نوشیدنی',
+        ]),
+      );
+  }
   const categoryIds = new Map<string, string>();
   for (const [index, [slug, name]] of categorySeeds.entries()) {
     const [row] = await tx
@@ -44,6 +83,7 @@ await db.transaction(async (tx) => {
 
   const groupIds = new Map<string, string>();
   for (const [index, [slug, name]] of categorySeeds.entries()) {
+    if (!optionSeeds[slug].length) continue;
     const [group] = await tx
       .insert(optionGroups)
       .values({
@@ -117,15 +157,26 @@ await db.transaction(async (tx) => {
       })
       .returning({ id: products.id });
     if (!product) throw new Error(`Unable to seed product ${seed.slug}`);
-    const images = [
-      ...new Set(
-        seed.gallery ?? [
-          seed.image,
-          seed.category === 'kebabs' ? '/images/foods/rice.jpg' : seed.image,
-        ],
-      ),
-    ];
-    for (const [imageIndex, url] of images.entries())
+    if (env.ALLOW_SEED_OVERWRITE) {
+      await tx.delete(productImages).where(
+        and(
+          eq(productImages.productId, product.id),
+          inArray(
+            productImages.url,
+            [
+              'kebab',
+              'chicken',
+              'rice',
+              'stew',
+              'salad',
+              'drink',
+              'yogurt',
+            ].map((name) => '/images/foods/' + name + '.jpg'),
+          ),
+        ),
+      );
+    }
+    for (const [imageIndex, url] of seed.gallery.entries())
       await tx
         .insert(productImages)
         .values({
@@ -157,6 +208,19 @@ await db.transaction(async (tx) => {
         });
   }
 
+  if (env.ALLOW_SEED_OVERWRITE) {
+    await tx
+      .update(categories)
+      .set({ isActive: false })
+      .where(
+        and(
+          inArray(categories.slug, ['chicken', 'stews', 'rice', 'salads']),
+          sql`not exists (select 1 from products p where p.category_id = categories.id and p.is_active)`,
+        ),
+      );
+  }
+  // A catalog refresh should preserve restaurant and payment settings.
+  if (existingSettings?.count) return;
   await tx
     .insert(coupons)
     .values({ code: 'KABAB10', type: 'percentage', value: 10, isActive: true })
@@ -170,11 +234,6 @@ await db.transaction(async (tx) => {
       },
     });
   const settingsId = '00000000-0000-4000-8000-000000000001';
-  const existing = await tx
-    .select({ id: restaurantSettings.id })
-    .from(restaurantSettings)
-    .where(eq(restaurantSettings.id, settingsId))
-    .limit(1);
   const values = {
     restaurantName: 'خانه کباب طهران',
     phone: '22313311',
@@ -185,13 +244,7 @@ await db.transaction(async (tx) => {
     defaultDeliveryFeeToman: 49000,
     ordersEnabled: true,
   };
-  if (existing.length)
-    await tx
-      .update(restaurantSettings)
-      .set({ ...values, updatedAt: new Date() })
-      .where(eq(restaurantSettings.id, settingsId));
-  else
-    await tx.insert(restaurantSettings).values({ id: settingsId, ...values });
+  await tx.insert(restaurantSettings).values({ id: settingsId, ...values });
   await tx
     .insert(paymentSettings)
     .values({

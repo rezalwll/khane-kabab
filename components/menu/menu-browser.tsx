@@ -1,13 +1,20 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { restaurant } from '@/data/restaurant';
+import { Phone, Search, X } from 'lucide-react';
 import { getMenu } from '@/lib/api/menu';
 import { apiProductToFood } from '@/lib/menu-adapter';
 import type { Food } from '@/types/food';
 import { FoodCard } from './food-card';
 type MenuFilter = 'all' | 'featured' | 'available';
 const normalize = (value: string) =>
-  value.trim().replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa-IR');
+  value
+    .trim()
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\s\u200c]/g, '')
+    .replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
+    .toLocaleLowerCase('fa-IR');
 
 export function MenuBrowser() {
   const [query, setQuery] = useState('');
@@ -19,7 +26,7 @@ export function MenuBrowser() {
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
-  const activeTab = useRef<HTMLButtonElement>(null);
+  const browser = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
     getMenu()
@@ -54,13 +61,7 @@ export function MenuBrowser() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
-  useEffect(() => {
-    activeTab.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'center',
-    });
-  }, [category]);
+
   const shown = useMemo(() => {
     const normalized = normalize(query);
     return foods.filter(
@@ -102,21 +103,34 @@ export function MenuBrowser() {
       </div>
     );
   return (
-    <div className="menu-browser">
-      <header className="menu-browser-heading">
-        <span>انتخاب خوش‌طعم امروز</span>
-        <h2>چی میل دارید؟</h2>
-        <p>دسته‌بندی دلخواه را انتخاب کنید یا نام غذا را جستجو کنید.</p>
-      </header>
+    <div className="menu-browser" ref={browser}>
       <div className="category-tabs" role="tablist" aria-label="دسته‌بندی غذاها">
         {categories.map((value) => (
           <button
             type="button"
-            ref={value === category ? activeTab : undefined}
+
             role="tab"
             aria-selected={value === category}
             className={value === category ? 'active' : ''}
-            onClick={() => setCategory(value)}
+            onClick={(event) => {
+              setCategory(value);
+              const tab = event.currentTarget;
+              const tabs = tab.parentElement;
+              if (tabs) {
+                tabs.scrollBy({
+                  left:
+                    tab.getBoundingClientRect().left -
+                    tabs.getBoundingClientRect().left +
+                    (tab.offsetWidth - tabs.clientWidth) / 2,
+                  behavior: 'smooth',
+                });
+              }
+              if (
+                browser.current &&
+                browser.current.getBoundingClientRect().top < 0
+              )
+                browser.current.scrollIntoView({ block: 'start' });
+            }}
             key={value}
           >
             {value}
@@ -163,18 +177,48 @@ export function MenuBrowser() {
           ))}
         </div>
       </div>
-      <div className="menu-results-heading">
+      <div className="menu-results-heading" aria-live="polite">
         <div>
           <span>{category === 'همه' ? 'همه غذاها' : category}</span>
           <small>{shown.length.toLocaleString('fa-IR')} انتخاب</small>
         </div>
       </div>
       {shown.length ? (
-        <div className="food-grid menu-grid">
-          {shown.map((food) => (
-            <FoodCard key={food.id} food={food} />
-          ))}
-        </div>
+        categories.slice(1).map((group) => {
+          const items = shown.filter((food) => food.category === group);
+          if (!items.length) return null;
+          const priced = items.filter(
+            (food) => food.price > 0 || food.available,
+          );
+          const inquiry = items.filter(
+            (food) => !food.price && !food.available,
+          );
+          return (
+            <section className="catalog-group" key={group}>
+              {category === 'همه' && <h2>{group}</h2>}
+              {priced.length > 0 && (
+                <div className="food-grid">
+                  {priced.map((food) => (
+                    <FoodCard key={food.id} food={food} />
+                  ))}
+                </div>
+              )}
+              {inquiry.length > 0 && (
+                <div className="inquiry-list">
+                  <ul>
+                    {inquiry.map((food) => (
+                      <li key={food.id}>{food.title}</li>
+                    ))}
+                  </ul>
+                  <a href={restaurant.phoneHref}>
+                    <Phone size={19} />
+                    استعلام قیمت و سفارش تلفنی
+                  </a>
+                </div>
+              )}
+            </section>
+          );
+        })
       ) : (
         <div className="no-results">
           <Search />

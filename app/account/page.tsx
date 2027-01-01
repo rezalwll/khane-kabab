@@ -2,55 +2,47 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ChevronLeft,
-  LogIn,
-  MapPin,
+  Heart,
+  ShoppingBag,
   PackageCheck,
   UserRound,
 } from 'lucide-react';
 export const metadata: Metadata = { title: 'حساب من | خانه کباب طهران' };
+
+const links = [
+  ['/orders', PackageCheck, 'سفارش‌های من', 'وضعیت سفارش‌ها و جزئیات تحویل'],
+  ['/favorites', Heart, 'علاقه‌مندی‌ها', 'غذاهایی که برای بعد نگه داشته‌اید'],
+  ['/cart', ShoppingBag, 'سبد خرید', 'بررسی و تکمیل سفارش'],
+] as const;
 export default function AccountPage() {
   return (
     <main className="inner-page simple-page">
       <div className="container narrow-page">
         <div className="simple-heading">
-          <span>سفارش مهمان</span>
+          <span>خانه کباب طهران</span>
           <h1>حساب من</h1>
-          <p>بدون ساخت حساب، سفارش‌های همین مرورگر را پیگیری کنید.</p>
         </div>
         <section className="account-card">
           <div className="account-person">
-            <i>
-              <UserRound />
-            </i>
+            <UserRound />
             <div>
               <strong>مهمان خانه کباب</strong>
-              <small>سفارش مهمان</small>
+              <small>
+                سفارش‌ها و علاقه‌مندی‌های شما در همین مرورگر ذخیره می‌شوند.
+              </small>
             </div>
-            <span>فعال</span>
           </div>
           <nav aria-label="گزینه‌های حساب">
-            <Link href="/orders">
-              <PackageCheck />
-              <span>
-                <strong>سفارش‌های من</strong>
-                <small>پیگیری سفارش‌های اخیر</small>
-              </span>
-              <ChevronLeft />
-            </Link>
-            <div>
-              <MapPin />
-              <span>
-                <strong>آدرس‌ها</strong>
-                <small>پس از فعال‌شدن ورود قابل مدیریت است</small>
-              </span>
-            </div>
-            <div>
-              <LogIn />
-              <span>
-                <strong>ورود به حساب</strong>
-                <small>احراز هویت هنوز فعال نیست</small>
-              </span>
-            </div>
+            {links.map(([href, Icon, label, note]) => (
+              <Link key={href} href={href}>
+                <Icon />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{note}</small>
+                </span>
+                <ChevronLeft />
+              </Link>
+            ))}
           </nav>
         </section>
       </div>

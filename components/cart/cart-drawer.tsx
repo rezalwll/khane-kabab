@@ -138,6 +138,7 @@ export function CartDrawer() {
                       <button
                         type="button"
                         onClick={() => increment(item.key)}
+                        disabled={item.quantity >= 20}
                         aria-label={`زیاد کردن ${item.titleSnapshotForUI}`}
                       >
                         <Plus />

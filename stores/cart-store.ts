@@ -85,7 +85,10 @@ export const useCart = create<CartState>()(
             items: found
               ? state.items.map((item) =>
                   item.key === key
-                    ? { ...item, quantity: item.quantity + quantity }
+                    ? {
+                        ...snapshot,
+                        quantity: Math.min(20, item.quantity + quantity),
+                      }
                     : item,
                 )
               : [...state.items, snapshot],
@@ -102,14 +105,16 @@ export const useCart = create<CartState>()(
         set((state) => ({
           items: state.items.map((item) =>
             item.key === key
-              ? { ...item, quantity: Math.max(1, quantity) }
+              ? { ...item, quantity: Math.min(20, Math.max(1, quantity)) }
               : item,
           ),
         })),
       increment: (key) =>
         set((state) => ({
           items: state.items.map((item) =>
-            item.key === key ? { ...item, quantity: item.quantity + 1 } : item,
+            item.key === key
+              ? { ...item, quantity: Math.min(20, item.quantity + 1) }
+              : item,
           ),
         })),
       decrement: (key) =>

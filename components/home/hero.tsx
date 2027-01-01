@@ -1,63 +1,40 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+
 export function Hero() {
   return (
-    <section className="hero">
-      <div className="container hero-layout">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <i />
-            از روی آتش، مستقیم برای شما
-          </span>
+    <section className="kh-hero">
+      <div className="kh-wrap kh-split">
+        <div className="kh-copy">
           <h1>
-            کباب داغ،
+            طعم اصیل چلوکباب
             <br />
-            <em>برنج ایرانی</em>
+            روی سفره‌ی شما
           </h1>
           <p>
-            گوشت تازه، زعفران ایرانی و پخت روزانه؛ غذای اصیلی که با خیال راحت
-            برای خانواده سفارش می‌دهید.
+            کباب را بعد از سفارش شما روی آتش می‌گذاریم و با برنج ایرانی، کره و
+            گوجه‌ی کبابی، داغ و تازه به دستتان می‌رسانیم.
           </p>
-          <div className="hero-buttons">
-            <Link className="primary-button" href="/menu">
-              سفارش آنلاین <ArrowLeft />
-            </Link>
-            <Link className="ghost-button" href="/menu/full">
-              مشاهده منو
-            </Link>
-          </div>
-          <div className="hero-facts">
-            <span>
-              <CheckCircle2 />
-              <small>تازه‌چرخ روزانه</small>
-            </span>
-            <span>
-              <CheckCircle2 />
-              <small>برنج ایرانی</small>
-            </span>
-            <span>
-              <CheckCircle2 />
-              <small>پخت در لحظه</small>
-            </span>
-          </div>
+          <Link className="kh-button" href="/menu">
+            سفارش آنلاین <ArrowLeft size={21} />
+          </Link>
         </div>
-        <div className="hero-visual">
-          <div className="hero-image">
-            <Image
-              src="/images/foods/kebab.jpg"
-              alt="چلوکباب ایرانی تازه با برنج زعفرانی"
-              fill
-              priority
-              sizes="(max-width: 760px) 100vw, 55vw"
-            />
-          </div>
-          <div className="hero-photo-card">
-            <span>پیشنهاد امروز</span>
-            <strong>چلوکباب سلطانی</strong>
-          </div>
-        </div>
+        <img
+          className="kh-plate"
+          src="/images/home/koobideh.webp"
+          alt="چلوکباب کوبیده با برنج زعفرانی، کره و گوجه کبابی"
+          width="1100"
+          height="1100"
+          fetchPriority="high"
+        />
       </div>
+      <img
+        className="kh-basil"
+        src="/images/home/basil.webp"
+        alt=""
+        width="510"
+        height="510"
+      />
     </section>
   );
 }

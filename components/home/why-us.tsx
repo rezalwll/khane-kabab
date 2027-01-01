@@ -1,21 +1,32 @@
-import { Leaf, PackageCheck, Sparkles, Truck } from 'lucide-react';
-const features = [
-  [Sparkles, 'طعم ایرانی', 'مزه‌ای از دل آشپزخانه ایرانی'],
-  [Leaf, 'مواد اولیه تازه', 'آماده برای پخت روز'],
-  [PackageCheck, 'بسته‌بندی سفارش', 'مناسب برای دریافت غذا'],
-  [Truck, 'روش دریافت', 'انتخاب پیک یا دریافت حضوری'],
+import { CookingPot, HandPlatter, Bike } from 'lucide-react';
+
+const services = [
+  [
+    HandPlatter,
+    'انتخاب غذا',
+    'کباب دلخواهتان را با مخلفات و نوشیدنی به سبد اضافه کنید.',
+  ],
+  [
+    CookingPot,
+    'پخت تازه',
+    'بعد از ثبت سفارش، کباب را روی منقل می‌گذاریم و برنج را می‌کشیم.',
+  ],
+  [
+    Bike,
+    'تحویل سفارش',
+    'غذا را با پیک بگیرید یا حضوری از رستوران تحویل بگیرید.',
+  ],
 ] as const;
+
 export function WhyUs() {
   return (
-    <section className="why container section">
-      <div className="center-heading">
-        <span>چرا ما؟</span>
-        <h2>سفارش شما، گرم و تازه</h2>
-      </div>
-      <div className="feature-grid">
-        {features.map(([Icon, title, description]) => (
+    <section className="kh-services kh-wrap kh-block">
+      <span className="kh-label">خدمات ما</span>
+      <h2>از سفارش تا تحویل</h2>
+      <div className="kh-grid">
+        {services.map(([Icon, title, description]) => (
           <article key={title}>
-            <Icon />
+            <Icon aria-hidden="true" />
             <h3>{title}</h3>
             <p>{description}</p>
           </article>

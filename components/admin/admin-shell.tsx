@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Logo } from '@/components/shared/logo';
 import {
   ArrowRight,
   LayoutDashboard,
@@ -26,14 +27,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <div>
-          <span>خانه کباب طهران</span>
-          <strong>پنل مدیریت</strong>
-        </div>
+        <Logo />
         <nav>
           {links.map(([href, label, Icon]) => (
             <Link
               className={pathname === href ? 'active' : ''}
+              aria-current={pathname === href ? 'page' : undefined}
               href={href}
               key={href}
             >

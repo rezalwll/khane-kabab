@@ -1,7 +1,7 @@
 import type { ApiProduct } from '@/lib/api/menu';
 import type { Food } from '@/types/food';
 
-const fallbackImage = '/images/foods/kebab.jpg';
+const fallbackImage = '/brand/tehran.png';
 
 export function safeImageUrl(value?: string) {
   if (!value) return fallbackImage;

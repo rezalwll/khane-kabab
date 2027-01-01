@@ -8,6 +8,7 @@ import { calculateItemTotal, getOrderSummary } from '@/lib/order-calculations';
 import { useCart } from '@/stores/cart-store';
 import { useOrderStore } from '@/stores/order-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useOrderQuote } from './use-order-quote';
 import { validateCoupon } from '@/lib/api/coupons';
 import { cartItemsToApiLines } from '@/lib/cart-api';
 
@@ -17,14 +18,16 @@ export function CartPageContent() {
   const showToast = useToastStore((state) => state.show);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  const [serverDiscount, setServerDiscount] = useState(0);
   const [applying, setApplying] = useState(false);
-  const localSummary = getOrderSummary(items, 0, 'delivery');
-  const summary = {
-    ...localSummary,
-    discount: serverDiscount,
-    total: localSummary.total - serverDiscount,
-  };
+  const { quote, quoteError } = useOrderQuote(items, couponCode, 'delivery');
+  const summary = quote
+    ? {
+        subtotal: quote.subtotalToman,
+        discount: quote.discountToman,
+        deliveryFee: quote.deliveryFeeToman,
+        total: quote.totalToman,
+      }
+    : getOrderSummary(items, 0, 'delivery');
   const apply = async () => {
     setApplying(true);
     setError('');
@@ -36,7 +39,6 @@ export function CartPageContent() {
       });
       if (result.valid) {
         setCoupon(result.normalizedCode);
-        setServerDiscount(result.discountToman);
         setError('');
         setCode('');
         showToast('کد تخفیف معتبر است و اعمال شد');
@@ -51,7 +53,6 @@ export function CartPageContent() {
   };
   const remove = () => {
     removeCoupon();
-    setServerDiscount(0);
     showToast('کد تخفیف حذف شد');
   };
   if (!items.length)
@@ -69,7 +70,7 @@ export function CartPageContent() {
     <div className="cart-page-grid">
       <section className="cart-list">
         <h2>اقلام سفارش</h2>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <article key={item.key}>
             <div className="cart-item-image">
               <Image
@@ -87,7 +88,12 @@ export function CartPageContent() {
                   item.shortDescriptionSnapshotForUI}
               </p>
               {item.note && <p>یادداشت: {item.note}</p>}
-              <strong>{formatPrice(calculateItemTotal(item))}</strong>
+              <strong>
+                {formatPrice(
+                  quote?.lines[index]?.lineTotalToman ??
+                    calculateItemTotal(item),
+                )}
+              </strong>
             </div>
             <div className="qty">
               <button
@@ -102,6 +108,7 @@ export function CartPageContent() {
               <button
                 type="button"
                 onClick={() => increment(item.key)}
+                disabled={item.quantity >= 20}
                 aria-label={`زیاد کردن ${item.titleSnapshotForUI}`}
               >
                 <Plus />
@@ -124,7 +131,7 @@ export function CartPageContent() {
           <div className="applied-coupon">
             <span>
               <strong>{couponCode}</strong>
-              <small>اعتبارسنجی‌شده توسط سرور</small>
+              <small>کد تخفیف</small>
             </span>
             <button type="button" onClick={remove} aria-label="حذف کد تخفیف">
               <X />
@@ -157,6 +164,11 @@ export function CartPageContent() {
             )}
           </>
         )}
+        {quoteError && (
+          <p className="field-error" role="alert">
+            {quoteError}
+          </p>
+        )}
         <dl>
           <div>
             <dt>جمع سفارش</dt>
@@ -176,7 +188,7 @@ export function CartPageContent() {
           </div>
         </dl>
         <div className="summary-total">
-          <span>مبلغ نهایی</span>
+          <span>مبلغ تقریبی</span>
           <strong>{formatPrice(summary.total)}</strong>
         </div>
         <Link href="/checkout" className="primary-button">

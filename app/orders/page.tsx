@@ -8,7 +8,7 @@ export default function OrdersPage() {
         <div className="simple-heading">
           <span>پیگیری سفارش</span>
           <h1>سفارش‌های من</h1>
-          <p>سفارش‌های واقعی ثبت‌شده با همین مرورگر</p>
+          <p>سفارش‌هایی که با این مرورگر ثبت کرده‌اید</p>
         </div>
         <OrdersContent />
       </div>

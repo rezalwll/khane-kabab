@@ -64,7 +64,7 @@ export function OrdersContent() {
           </button>
         ) : (
           <>
-            <p>سفارش‌های واقعی این مرورگر اینجا نمایش داده می‌شوند.</p>
+            <p>بعد از ثبت سفارش، وضعیت آن را همین‌جا ببینید.</p>
             <Link href="/menu" className="primary-button">
               مشاهده منو
             </Link>
@@ -109,7 +109,7 @@ export function OrdersContent() {
               <b>{formatPrice(order.pricing.totalToman)}</b>
             </div>
             <footer>
-              <small>اطلاعات زنده از سرور</small>
+              <small>وضعیت سفارش</small>
               <Link href={`/orders/${order.publicNumber}`}>پیگیری سفارش</Link>
             </footer>
           </article>

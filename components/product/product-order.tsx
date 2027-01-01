@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Check, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { restaurant } from '@/data/restaurant';
 import { formatPrice } from '@/lib/format-price';
 import { useCart } from '@/stores/cart-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -59,9 +60,20 @@ export function ProductOrder({ food }: { food: Food }) {
     addItem(food, quantity, selected, note);
     showToast(`${food.title} به سبد خرید اضافه شد`);
   };
+  if (!food.price && !food.available)
+    return (
+      <div className="product-info">
+        <span className="product-badge">{food.category}</span>
+        <h1>{food.title}</h1>
+        <p>برای قیمت روز و سفارش با رستوران تماس بگیرید.</p>
+        <a href={restaurant.phoneHref} className="primary-button">
+          تماس با خانه کباب
+        </a>
+      </div>
+    );
   return (
     <div className="product-info">
-      {food.tags[0] && <span className="product-badge">{food.tags[0]}</span>}
+      <span className="product-badge">{food.tags[0] ?? food.category}</span>
       <h1>{food.title}</h1>
       <p>{food.fullDescription}</p>
       <strong className="product-price">{formatPrice(food.price)}</strong>
@@ -84,6 +96,7 @@ export function ProductOrder({ food }: { food: Food }) {
           <button
             type="button"
             onClick={() => setQuantity((value) => value + 1)}
+            disabled={quantity >= 20}
             aria-label="زیاد کردن تعداد"
           >
             <Plus />
@@ -94,11 +107,13 @@ export function ProductOrder({ food }: { food: Food }) {
         <>
           <hr />
           <fieldset className="addons">
-            <legend>انتخاب‌های غذا</legend>
+            <legend>کنار غذا</legend>
             {food.optionGroups?.map((group) => (
               <div key={group.id}>
                 <p>
-                  <strong>{group.name}</strong>
+                  <strong>
+                    {group.name.replace(/^افزودنی‌های انواع /, 'افزودنی‌های ')}
+                  </strong>
                   {group.isRequired ? ' — الزامی' : ' — اختیاری'}
                 </p>
                 <div>

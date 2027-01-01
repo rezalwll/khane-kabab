@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import './extra.css';
-import './bright-theme.css';
-import './polish.css';
+import './home.css';
+import './catalog.css';
+import './orders.css';
 import { SiteChrome } from '@/components/layout/site-chrome';
 import { StoreHydrator } from '@/components/shared/store-hydrator';
 import { ToastRegion } from '@/components/shared/toast-region';
@@ -10,9 +10,9 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   icons: {
-    icon: '/brand/logo.png',
-    shortcut: '/brand/logo.png',
-    apple: '/brand/logo.png',
+    icon: '/brand/tehran.png',
+    shortcut: '/brand/tehran.png',
+    apple: '/brand/tehran.png',
   },
   title: 'خانه کباب طهران | سفارش آنلاین کباب و غذای ایرانی',
   description:
@@ -22,13 +22,13 @@ export const metadata: Metadata = {
     description: 'طعم اصیل ایران، در کنار شما',
     locale: 'fa_IR',
     type: 'website',
-    images: ['/og-bright.png'],
+    images: ['/images/tehran/table.webp'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'خانه کباب طهران',
     description: 'طعم اصیل ایران، در کنار شما',
-    images: ['/og-bright.png'],
+    images: ['/images/tehran/table.webp'],
   },
 };
 export default function RootLayout({

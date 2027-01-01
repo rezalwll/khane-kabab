@@ -30,7 +30,13 @@ export function ProductPageContent({ slug }: { slug: string }) {
             .flatMap((group) =>
               group.products.map((item) => apiProductToFood(item, group.name)),
             )
-            .filter((item) => item.id !== product.id)
+            .filter((item) => item.id !== product.id && item.available)
+            .sort(
+              (a, b) =>
+                Number(b.category === category) -
+                  Number(a.category === category) ||
+                Number(b.featured) - Number(a.featured),
+            )
             .slice(0, 3),
         );
       })
@@ -51,7 +57,7 @@ export function ProductPageContent({ slug }: { slug: string }) {
         </div>
       </main>
     );
-  if (!food)
+  if (!food || food.slug !== slug)
     return (
       <main className="inner-page">
         <div className="container no-results">
@@ -70,8 +76,8 @@ export function ProductPageContent({ slug }: { slug: string }) {
           <span>{food.title}</span>
         </nav>
         <div className="product-grid">
-          <ProductGallery food={food} />
-          <ProductOrder food={food} />
+          <ProductGallery key={food.id} food={food} />
+          <ProductOrder key={food.id} food={food} />
         </div>
         {related.length > 0 && (
           <section className="related">

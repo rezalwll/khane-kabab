@@ -1,61 +1,42 @@
-'use client';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Camera as Instagram, MapPin, Phone } from 'lucide-react';
 import { Logo } from '@/components/shared/logo';
-import { getRestaurant, type ApiRestaurant } from '@/lib/api/restaurant';
+import { restaurant } from '@/data/restaurant';
 export function Footer() {
-  const [restaurant, setRestaurant] = useState<ApiRestaurant | null>(null);
-  useEffect(() => {
-    let active = true;
-    void getRestaurant()
-      .then((result) => active && setRestaurant(result.restaurant))
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
   return (
-    <footer id="footer" className="footer">
-      <div className="container footer-grid">
+    <footer id="footer" className="kh-footer">
+      <div className="kh-wrap">
         <div>
           <Logo />
-          <p>برنج ایرانی، گوشت تازه و پخت روزانه.</p>
+          <a className="kh-phone" href={restaurant.phoneHref} dir="ltr">
+            ۰۲۱۲۲۳۱۳۳۱۱
+          </a>
         </div>
         <div>
-          <h3>دسترسی سریع</h3>
-          <Link href="/menu">سفارش آنلاین</Link>
-          <Link href="/menu/full">منوی کامل و چاپی</Link>
+          <h3>سفارش غذا</h3>
+          <Link href="/menu">منوی غذا</Link>
+          <Link href="/menu/full">منوی چاپی</Link>
+          <Link href="/cart">سبد خرید</Link>
+        </div>
+        <div>
+          <h3>حساب من</h3>
+          <Link href="/orders">پیگیری سفارش</Link>
           <Link href="/favorites">علاقه‌مندی‌ها</Link>
-          <Link href="/orders">سفارش‌های من</Link>
+          <Link href="/account">حساب کاربری</Link>
         </div>
         <div>
-          <h3>ارتباط با ما</h3>
-          {restaurant && (
-            <a href={`tel:${restaurant.phone}`}>
-              <Phone size={16} />
-              <span>{restaurant.phone}</span>
-            </a>
-          )}
-          {restaurant && (
-            <span>
-              <MapPin size={16} />
-              {restaurant.city}
-            </span>
-          )}
-          {restaurant?.instagram && (
-            <a
-              href={`https://instagram.com/${restaurant.instagram.replace(/^@/, '')}`}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              <Instagram size={16} />
-              <span dir="ltr">{restaurant.instagram}</span>
-            </a>
-          )}
+          <h3>خانه کباب</h3>
+          <Link href="/#about">داستان ما</Link>
+          <Link href="/#contact">تماس با ما</Link>
+          <a
+            href={restaurant.instagramHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            اینستاگرام
+          </a>
         </div>
       </div>
-      <div className="container copyright">© ۱۴۰۵ خانه کباب طهران</div>
+      <small>© ۱۴۰۵ خانه کباب طهران</small>
     </footer>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,13 +13,8 @@ import {
   Store,
 } from 'lucide-react';
 import { formatPrice } from '@/lib/format-price';
-import { cartItemsToApiLines } from '@/lib/cart-api';
-import {
-  createOrder,
-  quoteOrder,
-  startPayment,
-  type ApiQuote,
-} from '@/lib/api/orders';
+import { useOrderQuote } from '@/components/cart/use-order-quote';
+import { createOrder, quoteOrder, startPayment } from '@/lib/api/orders';
 import { getRestaurant, type ApiRestaurant } from '@/lib/api/restaurant';
 import { useCart } from '@/stores/cart-store';
 import { useOrderStore } from '@/stores/order-store';
@@ -52,8 +47,6 @@ export function CheckoutFlow() {
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>('on-delivery');
   const [errors, setErrors] = useState<Errors>({});
-  const [quote, setQuote] = useState<ApiQuote | null>(null);
-  const [quoteError, setQuoteError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const clientOrderId = useRef<string>(crypto.randomUUID());
@@ -62,7 +55,11 @@ export function CheckoutFlow() {
   const couponCode = useOrderStore((state) => state.couponCode);
   const clearCoupon = useOrderStore((state) => state.clearCoupon);
   const addGuestOrder = useGuestOrders((state) => state.addOrder);
-  const apiItems = useMemo(() => cartItemsToApiLines(items), [items]);
+  const { request, quote, quoteError, setQuote } = useOrderQuote(
+    items,
+    couponCode,
+    deliveryMethod,
+  );
   useEffect(() => {
     let active = true;
     getRestaurant()
@@ -80,40 +77,6 @@ export function CheckoutFlow() {
       active = false;
     };
   }, [settingsReload]);
-  useEffect(() => {
-    if (!apiItems.length) return;
-    let active = true;
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () =>
-        quoteOrder(
-          {
-            items: apiItems,
-            fulfillmentType: deliveryMethod,
-            ...(couponCode ? { couponCode } : {}),
-          },
-          controller.signal,
-        )
-          .then((value) => {
-            if (active) {
-              setQuote(value);
-              setQuoteError('');
-            }
-          })
-          .catch(() => {
-            if (active) {
-              setQuote(null);
-              setQuoteError('ارتباط با سامانه سفارش برقرار نیست.');
-            }
-          }),
-      250,
-    );
-    return () => {
-      active = false;
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [apiItems, deliveryMethod, couponCode]);
   const validateDetails = () => {
     const nextErrors: Errors = {};
     if (!customerName.trim())
@@ -141,12 +104,14 @@ export function CheckoutFlow() {
     setSubmitting(true);
     setSubmitError('');
     try {
-      const finalQuote = await quoteOrder({
-        items: apiItems,
-        fulfillmentType: deliveryMethod,
-        ...(couponCode ? { couponCode } : {}),
-      });
-      setQuote(finalQuote);
+      const finalQuote = await quoteOrder(request);
+      if (finalQuote.totalToman !== quote.totalToman) {
+        setQuote(finalQuote);
+        setSubmitError(
+          'مبلغ سفارش تغییر کرده است. لطفاً مبلغ جدید را بررسی کنید و دوباره تأیید کنید.',
+        );
+        return;
+      }
       const order = await createOrder({
         clientOrderId: clientOrderId.current,
         customer: {
@@ -156,7 +121,7 @@ export function CheckoutFlow() {
         fulfillmentType: deliveryMethod,
         paymentMethod:
           paymentMethod === 'on-delivery' ? 'on_delivery' : 'online',
-        items: apiItems,
+        items: request.items,
         ...(couponCode ? { couponCode } : {}),
         ...(deliveryTime !== 'asap' ? { requestedTime: deliveryTime } : {}),
         ...(deliveryMethod === 'delivery'
@@ -192,7 +157,14 @@ export function CheckoutFlow() {
         `/order/success?order=${encodeURIComponent(order.publicNumber)}`,
       );
     } catch (reason) {
-      setSubmitError(reason instanceof ApiClientError&&['NETWORK_ERROR','TIMEOUT'].includes(reason.code)?'ارتباط با سامانه سفارش برقرار نیست.':reason instanceof Error?reason.message:'ثبت سفارش ناموفق بود. دوباره تلاش کنید.');
+      setSubmitError(
+        reason instanceof ApiClientError &&
+          ['NETWORK_ERROR', 'TIMEOUT'].includes(reason.code)
+          ? 'ارتباط با سامانه سفارش برقرار نیست.'
+          : reason instanceof Error
+            ? reason.message
+            : 'ثبت سفارش ناموفق بود. دوباره تلاش کنید.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -264,17 +236,19 @@ export function CheckoutFlow() {
                 {restaurant.deliveryEnabled && (
                   <button
                     type="button"
+                    aria-pressed={deliveryMethod === 'delivery'}
                     className={deliveryMethod === 'delivery' ? 'selected' : ''}
                     onClick={() => setDeliveryMethod('delivery')}
                   >
                     <Bike />
                     <strong>ارسال با پیک</strong>
-                    <small>هزینه دقیق از سرور محاسبه می‌شود</small>
+                    <small>تحویل در نشانی شما</small>
                   </button>
                 )}
                 {restaurant.pickupEnabled && (
                   <button
                     type="button"
+                    aria-pressed={deliveryMethod === 'pickup'}
                     className={deliveryMethod === 'pickup' ? 'selected' : ''}
                     onClick={() => setDeliveryMethod('pickup')}
                   >
@@ -385,7 +359,11 @@ export function CheckoutFlow() {
               <div className="payment-options">
                 <label
                   className={
-                    !restaurant.capabilities.onlinePayment ? 'disabled' : ''
+                    !restaurant.capabilities.onlinePayment
+                      ? 'disabled'
+                      : paymentMethod === 'online'
+                        ? 'selected'
+                        : ''
                   }
                 >
                   <input
@@ -401,7 +379,7 @@ export function CheckoutFlow() {
                     <small>
                       {restaurant.capabilities.onlinePayment
                         ? 'آماده است'
-                        : 'درگاه هنوز متصل نیست'}
+                        : 'فعلاً در دسترس نیست'}
                     </small>
                   </span>
                 </label>
@@ -508,7 +486,8 @@ export function CheckoutFlow() {
           </>
         ) : (
           <p className="field-error">
-            {quoteError || 'در حال محاسبه قیمت نهایی…'}
+            {quoteError || 'در حال محاسبه قیمت نهایی…'}{' '}
+            {quoteError && <Link href="/cart">بازبینی سبد خرید</Link>}
           </p>
         )}
       </aside>

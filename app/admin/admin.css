@@ -1,9 +1,9 @@
 .admin-shell {
   min-height: 100vh;
-  background: #f7f4f1;
-  color: #3d241d;
+  background: #fbf9fa;
+  color: var(--ink);
   display: grid;
-  grid-template-columns: 250px 1fr;
+  grid-template-columns: 250px minmax(0, 1fr);
   font-family: 'IRANYekan', Tahoma, sans-serif;
 }
 .admin-sidebar {
@@ -12,7 +12,7 @@
   height: 100vh;
   padding: 28px 20px;
   background: #fff;
-  border-left: 1px solid #eadbd5;
+  border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
 }
@@ -22,7 +22,7 @@
 }
 .admin-sidebar > div span {
   font-size: 11px;
-  color: #a25b48;
+  color: var(--dark-red);
 }
 .admin-sidebar > div strong {
   font-size: 20px;
@@ -40,11 +40,11 @@
   min-height: 46px;
   padding: 0 12px;
   border-radius: 10px;
-  color: #6e4d43;
+  color: var(--text);
 }
 .admin-sidebar nav a:hover {
-  background: #fff1ed;
-  color: #e73f1e;
+  background: var(--rose);
+  color: var(--red);
 }
 .admin-sidebar svg {
   width: 19px;
@@ -62,7 +62,7 @@
   height: 76px;
   padding: 0 32px;
   background: #fff;
-  border-bottom: 1px solid #eadbd5;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -73,12 +73,12 @@
 }
 .admin-main > header span {
   font-size: 10px;
-  color: #a25b48;
+  color: var(--dark-red);
 }
 .admin-main > header b {
   padding: 6px 10px;
-  background: #fff1ed;
-  color: #c43c20;
+  background: var(--rose);
+  color: var(--dark-red);
   border-radius: 99px;
   font-size: 10px;
 }
@@ -95,7 +95,7 @@
   padding: 28px 32px 60px;
 }
 .admin-title span {
-  color: #e73f1e;
+  color: var(--red);
   font-size: 11px;
   font-weight: 800;
 }
@@ -105,7 +105,7 @@
 }
 .admin-title p {
   margin: 0;
-  color: #866d65;
+  color: var(--text);
 }
 .admin-stat-grid {
   display: grid;
@@ -117,7 +117,7 @@
 .admin-panel,
 .admin-drawer-shell {
   background: #fff;
-  border: 1px solid #eadbd5;
+  border: 1px solid var(--line);
   border-radius: 14px;
   padding: 20px;
 }
@@ -131,7 +131,7 @@
   margin: 8px 0;
 }
 .admin-stat-grid small {
-  color: #9a827a;
+  color: var(--text);
 }
 .admin-panel {
   margin-top: 22px;
@@ -147,7 +147,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #816a62;
+  color: var(--text);
 }
 .admin-empty p {
   margin: 5px 0;
@@ -168,13 +168,13 @@
 .admin-tabs button {
   white-space: nowrap;
   padding: 9px 13px;
-  border: 1px solid #eadbd5;
+  border: 1px solid var(--line);
   background: #fff;
   border-radius: 99px;
-  color: #80675f;
+  color: var(--text);
 }
 .admin-tabs button.active {
-  background: #e73f1e;
+  background: var(--red);
   color: #fff;
 }
 .admin-table > header {
@@ -182,12 +182,12 @@
   grid-template-columns: 1fr 1fr 1fr 1fr;
   padding-bottom: 12px;
   border-bottom: 1px solid #eee;
-  color: #826a62;
+  color: var(--text);
   font-size: 11px;
 }
 .admin-badge {
   padding: 5px 9px;
-  background: #f2eeec;
+  background: var(--line);
   border-radius: 99px;
 }
 .admin-drawer-shell {
@@ -219,9 +219,9 @@
 }
 .admin-settings input {
   padding: 11px;
-  border: 1px solid #e4d8d3;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f8f6f5;
+  background: #fbf9fa;
   font: inherit;
 }
 .admin-switches {

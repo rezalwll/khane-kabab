@@ -110,7 +110,15 @@ async function body<T extends z.ZodType>(
 
 export function adminCatalogRoutes(db: AppDb) {
   const app = new Hono<{ Variables: AppVariables & AdminVariables }>();
-  app.use('*', requirePermission('menu:read'));
+  for (const path of [
+    '/menu',
+    '/categories/*',
+    '/products/*',
+    '/option-groups/*',
+    '/options/*',
+  ]) {
+    app.use(path, requirePermission('menu:read'));
+  }
   app.get('/menu', async (c) => {
     const [
       categoryRows,

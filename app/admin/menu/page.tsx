@@ -82,6 +82,7 @@ export default function AdminMenu() {
   );
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [productError, setProductError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [product, setProduct] = useState<
@@ -110,6 +111,10 @@ export default function AdminMenu() {
     [data, search, categoryFilter],
   );
   async function toggle(p: Product) {
+    if (!p.priceToman && !p.isAvailable) {
+      setMessage('ابتدا قیمت غذا را در ویرایش وارد کنید.');
+      return;
+    }
     try {
       await adminApi.toggleAvailability(p.id, !p.isAvailable);
       await load();
@@ -120,7 +125,34 @@ export default function AdminMenu() {
   async function saveProduct(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!product) return;
-    const { id, optionGroupIds, ...payload } = product;
+    setProductError('');
+    const { id, optionGroupIds, images, ...details } = product;
+    const payload = {
+      ...details,
+      images: images
+        .filter((image) => image.url.trim())
+        .map((image, index) => ({
+          ...image,
+          url: image.url.trim(),
+          altText: product.title,
+          sortOrder: index,
+          isPrimary: index === 0,
+        })),
+    };
+    if (
+      payload.images.length > 12 ||
+      payload.images.some((image) => image.url.length > 1000)
+    ) {
+      setProductError('حداکثر ۱۲ تصویر با آدرس‌های حداکثر ۱۰۰۰ حرفی مجاز است.');
+      return;
+    }
+    if (
+      new Set(payload.images.map((image) => image.url)).size !==
+      payload.images.length
+    ) {
+      setProductError('آدرس‌های تکراری تصویر را حذف کنید.');
+      return;
+    }
     try {
       const result = id
         ? await adminApi.updateProduct<{ product: Product }>(id, payload)
@@ -131,7 +163,9 @@ export default function AdminMenu() {
       setMessage('محصول ذخیره شد.');
       await load();
     } catch {
-      setMessage('ذخیره محصول ممکن نشد.');
+      setProductError(
+        'ذخیره محصول ممکن نشد. اطلاعات محصول و آدرس تصاویر را بررسی کنید.',
+      );
     }
   }
   async function categoryAction(existing?: Category) {
@@ -279,7 +313,18 @@ export default function AdminMenu() {
             </div>
             <div className="admin-card-list">
               {products.map((p) => (
-                <article key={p.id}>
+                <article key={p.id} className="admin-dish">
+                  <img
+                    loading="lazy"
+                    src={
+                      p.images.find((image) => image.isPrimary)?.url ||
+                      p.images[0]?.url ||
+                      '/brand/tehran.png'
+                    }
+                    alt=""
+                    width="58"
+                    height="58"
+                  />
                   <div>
                     <strong>{p.title}</strong>
                     <small>
@@ -287,7 +332,11 @@ export default function AdminMenu() {
                       · {p.isActive ? 'فعال' : 'غیرفعال'}
                     </small>
                   </div>
-                  <b>{formatPrice(p.priceToman)}</b>
+                  <b>
+                    {p.priceToman || p.isAvailable
+                      ? formatPrice(p.priceToman)
+                      : 'استعلام تلفنی'}
+                  </b>
                   <label>
                     <input
                       type="checkbox"
@@ -406,7 +455,13 @@ export default function AdminMenu() {
           <form className="admin-modal" onSubmit={saveProduct}>
             <header>
               <h2>{product.id ? 'ویرایش محصول' : 'محصول جدید'}</h2>
-              <button type="button" onClick={() => setProduct(null)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setProductError('');
+                  setProduct(null);
+                }}
+              >
                 <X />
               </button>
             </header>
@@ -452,7 +507,8 @@ export default function AdminMenu() {
                 قیمت تومان
                 <input
                   type="number"
-                  min="0"
+                  min={product.isAvailable ? 1 : 0}
+                  required
                   value={product.priceToman}
                   onChange={(e) =>
                     setProduct({
@@ -478,24 +534,27 @@ export default function AdminMenu() {
                 />
               </label>
               <label className="wide">
-                آدرس تصویر اصلی
-                <input
-                  maxLength={1000}
-                  placeholder="/images/foods/example.jpg"
-                  value={product.images[0]?.url ?? ''}
-                  onChange={(e) =>
+                تصاویر غذا
+                <small>
+                  حداکثر ۱۲ تصویر، هر آدرس در یک سطر. اولین تصویر در منو نمایش
+                  داده می‌شود.
+                </small>
+                <textarea
+                  rows={3}
+                  dir="ltr"
+                  placeholder="/images/tehran/koobideh.webp"
+                  value={product.images.map((image) => image.url).join('\n')}
+                  onChange={(event) =>
                     setProduct({
                       ...product,
-                      images: e.target.value
-                        ? [
-                            {
-                              url: e.target.value,
-                              altText: product.title || 'تصویر غذا',
-                              sortOrder: 0,
-                              isPrimary: true,
-                            },
-                          ]
-                        : [],
+                      images: event.target.value
+                        .split('\n')
+                        .map((url, index) => ({
+                          url,
+                          altText: product.title,
+                          sortOrder: index,
+                          isPrimary: index === 0,
+                        })),
                     })
                   }
                 />
@@ -593,8 +652,19 @@ export default function AdminMenu() {
                 ))}
               </fieldset>
             </div>
+            {productError && (
+              <p className="admin-form-error" role="alert">
+                {productError}
+              </p>
+            )}
             <footer>
-              <button type="button" onClick={() => setProduct(null)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setProductError('');
+                  setProduct(null);
+                }}
+              >
                 انصراف
               </button>
               <button className="admin-primary">ذخیره محصول</button>

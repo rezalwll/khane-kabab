@@ -1,6 +1,12 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import {
+  RefreshCw,
+  ReceiptText,
+  Wallet,
+  Clock3,
+  ChartNoAxesCombined,
+} from 'lucide-react';
 import { adminApi, type OrderStatus } from '@/lib/api/admin';
 import { formatPrice } from '@/lib/format-price';
 type Dashboard = {
@@ -48,12 +54,28 @@ export default function AdminPage() {
     queueMicrotask(() => void load());
   }, [load]);
   const cards = data
-    ? [
-        ['سفارش‌های امروز', String(data.today.orderCount)],
-        ['ارزش سفارش‌های امروز', formatPrice(data.today.orderValueToman)],
-        ['سفارش‌های نیازمند اقدام', String(data.today.actionableCount)],
-        ['میانگین مبلغ سفارش', formatPrice(data.today.averageOrderToman)],
-      ]
+    ? ([
+        [
+          'سفارش‌های امروز',
+          data.today.orderCount.toLocaleString('fa-IR'),
+          ReceiptText,
+        ],
+        [
+          'ارزش سفارش‌های امروز',
+          formatPrice(data.today.orderValueToman),
+          Wallet,
+        ],
+        [
+          'سفارش‌های نیازمند اقدام',
+          data.today.actionableCount.toLocaleString('fa-IR'),
+          Clock3,
+        ],
+        [
+          'میانگین مبلغ سفارش',
+          formatPrice(data.today.averageOrderToman),
+          ChartNoAxesCombined,
+        ],
+      ] as const)
     : [];
   return (
     <section className="admin-page">
@@ -76,8 +98,9 @@ export default function AdminPage() {
         data && (
           <>
             <div className="admin-stat-grid">
-              {cards.map(([title, value]) => (
+              {cards.map(([title, value, Icon]) => (
                 <article key={title}>
+                  <Icon />
                   <span>{title}</span>
                   <strong>{value}</strong>
                 </article>
