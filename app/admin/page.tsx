@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useCallback, useEffect, useState } from 'react';
 import {
   RefreshCw,
@@ -39,19 +40,22 @@ export default function AdminPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     setError('');
     try {
       setData((await adminApi.dashboard()) as Dashboard);
     } catch {
-      setError('داده‌های داشبورد دریافت نشد.');
+      setError('داده‌های داشبورد دریافت نشد');
     } finally {
       setLoading(false);
     }
   }, []);
   useEffect(() => {
+    const refresh = () => void load(true);
+    window.addEventListener('kk:new-order', refresh);
     queueMicrotask(() => void load());
+    return () => window.removeEventListener('kk:new-order', refresh);
   }, [load]);
   const cards = data
     ? ([
@@ -85,7 +89,7 @@ export default function AdminPage() {
         <p>خلاصه عملیات امروز به وقت تهران</p>
       </div>
       {loading ? (
-        <div className="admin-loading">در حال دریافت…</div>
+        <KababLoader label="در حال دریافت گزارش امروز" />
       ) : error ? (
         <div className="admin-error">
           {error}
@@ -118,7 +122,7 @@ export default function AdminPage() {
                       </div>
                     ))
                   ) : (
-                    <p>امروز سفارشی ثبت نشده است.</p>
+                    <p>امروز سفارشی ثبت نشده است</p>
                   )}
                 </div>
               </section>

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { serve } from '@hono/node-server';
 import pino from 'pino';
 import { createApp } from './app.js';

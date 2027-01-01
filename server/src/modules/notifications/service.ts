@@ -1,6 +1,7 @@
 import type { AppDb } from '../../db/client.js';
 import type { Env } from '../../config/env.js';
 import { notificationOutbox, notificationSettings } from '../../db/schema.js';
+import { MelipayamakSmsProvider, smsTemplates } from './melipayamak.js';
 import { DisabledSmsProvider } from './disabled-provider.js';
 import type { NotificationEvent, SmsProvider } from './provider.js';
 import type { TemplateKey } from './templates.js';
@@ -8,6 +9,8 @@ type NotificationDb = Pick<AppDb, 'select' | 'insert'>;
 export function getSmsProvider(env: Env): SmsProvider {
   if (env.SMS_PROVIDER === 'test' && env.NODE_ENV !== 'test')
     throw new Error('The test SMS provider is forbidden outside tests');
+  if (env.SMS_PROVIDER === 'melipayamak' && env.SMS_PROVIDER_CONFIGURED)
+    return new MelipayamakSmsProvider(env);
   return new DisabledSmsProvider();
 }
 export async function getNotificationCapability(
@@ -20,6 +23,8 @@ export async function getNotificationCapability(
   const configured = env.SMS_PROVIDER_CONFIGURED && provider.isConfigured();
   return {
     provider: provider.name,
+    adminTemplateReady:
+      configured && /^\d+$/.test(env.SMS_ADMIN_ORDER_TEMPLATE),
     configured,
     enabled,
     effectiveEnabled: enabled && configured,
@@ -69,9 +74,26 @@ export async function enqueueNotificationIfEnabled(
 ) {
   const capability = await getNotificationCapability(db, env);
   const rule = mapping[input.eventType];
+  const manager = capability.settings?.adminMobile;
+  if (
+    input.eventType === 'ORDER_SUBMITTED' &&
+    manager &&
+    capability.effectiveEnabled &&
+    capability.adminTemplateReady
+  ) {
+    await db.insert(notificationOutbox).values({
+      eventType: 'ADMIN_NEW_ORDER',
+      orderId: input.orderId,
+      recipient: manager,
+      templateKey: 'ADMIN_NEW_ORDER',
+      payload: { publicNumber: input.publicNumber },
+      provider: capability.provider,
+    });
+  }
   if (
     !capability.effectiveEnabled ||
     !rule ||
+    !/^\d+$/.test(smsTemplates(env)[rule.templateKey]) ||
     !capability.settings?.[rule.field]
   )
     return false;

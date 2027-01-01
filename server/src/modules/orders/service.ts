@@ -3,6 +3,7 @@ import type { AppDb, QueryDb } from '../../db/client.js';
 import type { Env } from '../../config/env.js';
 import {
   coupons,
+  customers,
   orderItemOptions,
   orderItems,
   orders,
@@ -51,11 +52,20 @@ export async function quoteOrder(db: AppDb, input: PricingRequest) {
     coupon: pricing.couponCode ? { normalizedCode: pricing.couponCode } : null,
   };
 }
-async function serializeOrder(db: AppDb, order: typeof orders.$inferSelect) {
+export async function serializeOrders(
+  db: AppDb,
+  rows: (typeof orders.$inferSelect)[],
+) {
+  if (!rows.length) return [];
   const items = await db
     .select()
     .from(orderItems)
-    .where(eq(orderItems.orderId, order.id));
+    .where(
+      inArray(
+        orderItems.orderId,
+        rows.map((row) => row.id),
+      ),
+    );
   const itemIds = items.map((item) => item.id);
   const optionRows = itemIds.length
     ? await db
@@ -63,26 +73,28 @@ async function serializeOrder(db: AppDb, order: typeof orders.$inferSelect) {
         .from(orderItemOptions)
         .where(inArray(orderItemOptions.orderItemId, itemIds))
     : [];
-  return {
+  return rows.map((order) => ({
     publicNumber: order.publicNumber,
     status: order.status,
     paymentStatus: order.paymentStatus,
     createdAt: order.createdAt,
     fulfillmentType: order.fulfillmentType,
     requestedTime: order.requestedTime,
-    items: items.map((item) => ({
-      title: item.productTitleSnapshot,
-      unitPriceToman: item.unitPriceToman,
-      quantity: item.quantity,
-      note: item.note,
-      lineTotalToman: item.lineTotalToman,
-      options: optionRows
-        .filter((option) => option.orderItemId === item.id)
-        .map((option) => ({
-          name: option.optionNameSnapshot,
-          priceDeltaToman: option.priceDeltaToman,
-        })),
-    })),
+    items: items
+      .filter((item) => item.orderId === order.id)
+      .map((item) => ({
+        title: item.productTitleSnapshot,
+        unitPriceToman: item.unitPriceToman,
+        quantity: item.quantity,
+        note: item.note,
+        lineTotalToman: item.lineTotalToman,
+        options: optionRows
+          .filter((option) => option.orderItemId === item.id)
+          .map((option) => ({
+            name: option.optionNameSnapshot,
+            priceDeltaToman: option.priceDeltaToman,
+          })),
+      })),
     pricing: {
       subtotalToman: order.subtotalToman,
       discountToman: order.discountToman,
@@ -98,15 +110,28 @@ async function serializeOrder(db: AppDb, order: typeof orders.$inferSelect) {
       deliveredAt: order.deliveredAt,
       cancelledAt: order.cancelledAt,
     },
-  };
+  }));
 }
-async function rotateDuplicate(db: AppDb, clientOrderId: string) {
+async function serializeOrder(db: AppDb, order: typeof orders.$inferSelect) {
+  return (await serializeOrders(db, [order]))[0]!;
+}
+async function rotateDuplicate(
+  db: AppDb,
+  clientOrderId: string,
+  customerId?: string,
+) {
   const [order] = await db
     .select()
     .from(orders)
     .where(eq(orders.clientOrderId, clientOrderId))
     .limit(1);
   if (!order) return null;
+  if (order.customerId !== (customerId ?? null))
+    throw new ApiError(
+      409,
+      'ORDER_CONFLICT',
+      'شناسه سفارش متعلق به این حساب نیست.',
+    );
   const trackingToken = createOrderToken();
   await db
     .update(orders)
@@ -125,8 +150,26 @@ export async function createOrder(
   db: AppDb,
   env: Env,
   input: CreateOrderRequest,
+  customer?: { id: string; mobile: string } | null,
 ) {
-  const duplicate = await rotateDuplicate(db, input.clientOrderId);
+  if (env.SMS_PROVIDER_CONFIGURED && !customer)
+    throw new ApiError(
+      401,
+      'LOGIN_REQUIRED',
+      'برای ثبت سفارش شماره موبایل را تأیید کنید.',
+    );
+  const mobile = normalizeIranianMobile(input.customer.mobile);
+  if (customer && customer.mobile !== mobile)
+    throw new ApiError(
+      403,
+      'MOBILE_MISMATCH',
+      'شماره سفارش باید با شماره تأییدشده یکی باشد.',
+    );
+  const duplicate = await rotateDuplicate(
+    db,
+    input.clientOrderId,
+    customer?.id,
+  );
   if (duplicate) return duplicate;
   if (input.paymentMethod === 'online') {
     const capability = await getPaymentCapability(db, env);
@@ -137,7 +180,6 @@ export async function createOrder(
         'پرداخت آنلاین فعلاً فعال نیست.',
       );
   }
-  const mobile = normalizeIranianMobile(input.customer.mobile);
   for (let attempt = 0; attempt < 3; attempt++)
     try {
       return await db.transaction(async (tx) => {
@@ -168,6 +210,7 @@ export async function createOrder(
           .insert(orders)
           .values({
             clientOrderId: input.clientOrderId,
+            customerId: customer?.id,
             publicNumber,
             trackingTokenHash: hashOrderToken(trackingToken),
             status: 'submitted',
@@ -237,6 +280,11 @@ export async function createOrder(
               updatedAt: new Date(),
             })
             .where(eq(coupons.code, pricing.couponCode));
+        if (customer)
+          await tx
+            .update(customers)
+            .set({ name: input.customer.name, updatedAt: new Date() })
+            .where(eq(customers.id, customer.id));
         await enqueueNotificationIfEnabled(tx as unknown as AppDb, env, {
           eventType: 'ORDER_SUBMITTED',
           orderId: order.id,
@@ -251,7 +299,11 @@ export async function createOrder(
       });
     } catch (error) {
       if (isConflict(error)) {
-        const same = await rotateDuplicate(db, input.clientOrderId);
+        const same = await rotateDuplicate(
+          db,
+          input.clientOrderId,
+          customer?.id,
+        );
         if (same) return same;
         if (attempt < 2) continue;
       }
@@ -263,14 +315,20 @@ export async function getOrder(
   db: AppDb,
   publicNumber: string,
   rawToken: string | undefined,
+  customerId?: string,
 ) {
-  if (!rawToken) throw notFound('سفارش پیدا نشد.');
+  if (!rawToken && !customerId) throw notFound('سفارش پیدا نشد.');
   const [order] = await db
     .select()
     .from(orders)
     .where(eq(orders.publicNumber, publicNumber))
     .limit(1);
-  if (!order || !verifyOrderToken(rawToken, order.trackingTokenHash))
+  if (
+    !order ||
+    (order.customerId
+      ? order.customerId !== customerId
+      : !rawToken || !verifyOrderToken(rawToken, order.trackingTokenHash))
+  )
     throw notFound('سفارش پیدا نشد.');
   return serializeOrder(db, order);
 }

@@ -17,5 +17,12 @@ export type ApiRestaurant = {
   }[];
   capabilities: { onlinePayment: boolean; smsNotifications: boolean };
 };
-export const getRestaurant = () =>
-  apiRequest<{ restaurant: ApiRestaurant | null }>('/api/v1/restaurant');
+type RestaurantResponse = { restaurant: ApiRestaurant | null };
+let pending: Promise<RestaurantResponse> | undefined;
+export function getRestaurant() {
+  return (pending ??= apiRequest<RestaurantResponse>(
+    '/api/v1/restaurant',
+  ).finally(() => {
+    pending = undefined;
+  }));
+}

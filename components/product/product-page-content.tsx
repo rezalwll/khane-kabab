@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -40,7 +41,7 @@ export function ProductPageContent({ slug }: { slug: string }) {
             .slice(0, 3),
         );
       })
-      .catch(() => active && setError('ارتباط با سامانه سفارش برقرار نیست.'));
+      .catch(() => active && setError('ارتباط با سامانه سفارش برقرار نیست'));
     return () => {
       active = false;
     };
@@ -60,9 +61,7 @@ export function ProductPageContent({ slug }: { slug: string }) {
   if (!food || food.slug !== slug)
     return (
       <main className="inner-page">
-        <div className="container no-results">
-          <h2>در حال دریافت اطلاعات غذا…</h2>
-        </div>
+        <KababLoader variant="page" label="در حال دریافت جزئیات غذا" />
       </main>
     );
   return (
@@ -75,9 +74,9 @@ export function ProductPageContent({ slug }: { slug: string }) {
           <ChevronLeft />
           <span>{food.title}</span>
         </nav>
-        <div className="product-grid">
-          <ProductGallery key={food.id} food={food} />
-          <ProductOrder key={food.id} food={food} />
+        <div className="product-grid" key={food.id}>
+          <ProductGallery food={food} />
+          <ProductOrder food={food} />
         </div>
         {related.length > 0 && (
           <section className="related">

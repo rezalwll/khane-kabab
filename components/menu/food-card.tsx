@@ -1,7 +1,9 @@
 'use client';
-import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Heart, ShoppingCart } from 'lucide-react';
+import { Heart, ShoppingCart, ListChecks, Phone } from 'lucide-react';
+import { restaurant } from '@/data/restaurant';
+import { fallbackImage } from '@/lib/menu-adapter';
 import { formatPrice } from '@/lib/format-price';
 import { useCart } from '@/stores/cart-store';
 import { useFavorites } from '@/stores/favorites-store';
@@ -9,35 +11,49 @@ import { useToastStore } from '@/stores/toast-store';
 import type { Food } from '@/types/food';
 
 export function FoodCard({ food }: { food: Food }) {
+  const router = useRouter();
+  const inquiry = !food.available && !food.price;
+  const needsChoice = food.optionGroups?.some(
+    (group) => group.isRequired || group.minSelect > 0,
+  );
+  const action = needsChoice ? 'انتخاب گزینه‌ها' : 'افزودن به سبد';
   const addItem = useCart((state) => state.addItem);
   const toggleFavorite = useFavorites((state) => state.toggleFavorite);
   const favorite = useFavorites((state) => state.ids.includes(food.id));
   const showToast = useToastStore((state) => state.show);
   const addFood = () => {
+    if (needsChoice) {
+      router.push('/menu/' + food.slug);
+      return;
+    }
     addItem(food);
-    showToast(`${food.title} به سبد خرید اضافه شد`);
   };
   const toggle = () => {
     toggleFavorite(food.id);
     showToast(favorite ? 'از علاقه‌مندی‌ها حذف شد' : 'به علاقه‌مندی‌ها اضافه شد');
   };
   return (
-    <article className={food.available ? 'food-card' : 'food-card unavailable'}>
+    <article
+      className={
+        food.available || inquiry ? 'food-card' : 'food-card unavailable'
+      }
+    >
       <div className="food-media">
-        <Link
-          href={`/menu/${food.slug}`}
-          className="food-image"
-          aria-label={`مشاهده ${food.title}`}
-        >
-          <Image
-            src={food.image}
-            alt={food.title}
-            fill
-            unoptimized
-            sizes="(max-width: 640px) 42vw, (max-width: 1000px) 45vw, 360px"
-          />
-          {!food.available && <b>فعلاً ناموجود</b>}
-        </Link>
+        {food.image !== fallbackImage && (
+          <Link
+            href={`/menu/${food.slug}`}
+            className="food-image"
+            aria-label={`مشاهده ${food.title}`}
+          >
+            <img
+              src={food.image}
+              alt={food.title}
+              loading="lazy"
+              decoding="async"
+            />
+            {!food.available && !inquiry && <b>فعلاً ناموجود</b>}
+          </Link>
+        )}
         <button
           type="button"
           className={`favorite ${favorite ? 'active' : ''}`}
@@ -52,19 +68,42 @@ export function FoodCard({ food }: { food: Food }) {
         <Link href={`/menu/${food.slug}`}>
           <h3>{food.title}</h3>
         </Link>
-        <p>{food.shortDescription}</p>
-        <div>
-          <strong>{formatPrice(food.price)}</strong>
-          <button
-            type="button"
-            disabled={!food.available}
-            onClick={addFood}
-            aria-label={`افزودن ${food.title} به سبد`}
+        <p>
+          {food.shortDescription !== food.title
+            ? food.shortDescription
+            : food.category}
+        </p>
+        {inquiry ? (
+          <a
+            href={restaurant.phoneHref}
+            className="inquiry-call"
+            aria-label={'استعلام قیمت ' + food.title}
           >
-            <ShoppingCart size={18} />{' '}
-            {food.available ? 'افزودن به سبد' : 'ناموجود'}
-          </button>
-        </div>
+            <Phone size={18} />
+            استعلام قیمت و سفارش تلفنی
+          </a>
+        ) : (
+          <div>
+            <strong>{formatPrice(food.price)}</strong>
+            <button
+              type="button"
+              disabled={!food.available}
+              onClick={addFood}
+              aria-label={
+                needsChoice
+                  ? 'انتخاب گزینه‌های ' + food.title
+                  : `افزودن ${food.title} به سبد`
+              }
+            >
+              {needsChoice ? (
+                <ListChecks size={18} />
+              ) : (
+                <ShoppingCart size={18} />
+              )}{' '}
+              {food.available ? action : 'ناموجود'}
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

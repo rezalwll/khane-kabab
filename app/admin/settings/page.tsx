@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '@/lib/api/admin';
 type Settings = {
@@ -26,12 +27,14 @@ type Integrations = {
     effectiveEnabled: boolean;
   };
   notifications: {
+    adminTemplateReady: boolean;
     provider: string;
     configured: boolean;
     enabled: boolean;
     effectiveEnabled: boolean;
     settings: {
       smsEnabled: boolean;
+      adminMobile: string | null;
       notifyOrderSubmitted: boolean;
       notifyOrderConfirmed: boolean;
       notifyOrderReady: boolean;
@@ -40,6 +43,13 @@ type Integrations = {
     } | null;
   };
 };
+function normalizeHours(h: Hours): Hours {
+  return {
+    ...h,
+    openTime: h.openTime?.slice(0, 5) ?? null,
+    closeTime: h.closeTime?.slice(0, 5) ?? null,
+  };
+}
 const days = [
   'یکشنبه',
   'دوشنبه',
@@ -54,7 +64,9 @@ export default function SettingsPage() {
   const [hours, setHours] = useState<Hours[]>([]);
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<
+    'settings' | 'hours' | 'password' | 'connections' | null
+  >(null);
   const [passwords, setPasswords] = useState({
     currentPassword: '',
     newPassword: '',
@@ -68,7 +80,7 @@ export default function SettingsPage() {
       ]);
       setSettings(s.settings);
       setIntegrations(i);
-      const current = h.openingHours;
+      const current = h.openingHours.map(normalizeHours);
       setHours(
         Array.from(
           { length: 7 },
@@ -82,7 +94,7 @@ export default function SettingsPage() {
         ),
       );
     } catch {
-      setMessage('تنظیمات دریافت نشد.');
+      setMessage('تنظیمات دریافت نشد');
     }
   }, []);
   useEffect(() => {
@@ -91,58 +103,59 @@ export default function SettingsPage() {
   async function saveSettings(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!settings) return;
-    setBusy(true);
+    setBusy('settings');
     try {
       const r = await adminApi.updateSettings<{ settings: Settings }>(settings);
       setSettings(r.settings);
-      setMessage('تنظیمات رستوران ذخیره شد.');
+      setMessage('تنظیمات رستوران ذخیره شد');
     } catch {
-      setMessage('ذخیره تنظیمات ناموفق بود.');
+      setMessage('ذخیره تنظیمات ناموفق بود');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   async function saveHours() {
-    setBusy(true);
+    setBusy('hours');
     try {
       const r = await adminApi.updateOpeningHours<{ openingHours: Hours[] }>(
         hours,
       );
-      setHours(r.openingHours);
-      setMessage('ساعات کاری ذخیره شد.');
+      setHours(r.openingHours.map(normalizeHours));
+      setMessage('ساعات کاری ذخیره شد');
     } catch {
       setMessage(
-        'بازه‌های زمانی را بررسی کنید؛ ساعت پایان باید بعد از شروع باشد.',
+        'بازه‌های زمانی را بررسی کنید؛ ساعت پایان باید بعد از شروع باشد',
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   async function changePassword(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
+    setBusy('password');
     try {
       await adminApi.changePassword(
         passwords.currentPassword,
         passwords.newPassword,
       );
       setPasswords({ currentPassword: '', newPassword: '' });
-      setMessage('رمز عبور تغییر کرد و نشست‌های دیگر بسته شدند.');
+      setMessage('رمز عبور تغییر کرد و نشست‌های دیگر بسته شدند');
     } catch {
       setMessage(
-        'تغییر رمز ناموفق بود؛ رمز فعلی و حداقل ۱۲ نویسه را بررسی کنید.',
+        'تغییر رمز ناموفق بود؛ رمز فعلی و حداقل ۱۲ نویسه را بررسی کنید',
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   async function saveIntegrations() {
     if (!integrations?.notifications.settings) return;
-    setBusy(true);
+    setBusy('connections');
     try {
       const result = await adminApi.updateIntegrations<Integrations>({
         onlinePaymentEnabled: integrations.payment.enabled,
         smsEnabled: integrations.notifications.enabled,
+        adminMobile: integrations.notifications.settings.adminMobile,
         notifyOrderSubmitted:
           integrations.notifications.settings.notifyOrderSubmitted,
         notifyOrderConfirmed:
@@ -154,19 +167,25 @@ export default function SettingsPage() {
           integrations.notifications.settings.notifyOrderCancelled,
       });
       setIntegrations(result);
-      setMessage('تنظیمات اتصال‌ها ذخیره شد.');
+      setMessage('تنظیمات اتصال‌ها ذخیره شد');
     } catch (reason) {
       setMessage(
-        reason instanceof Error ? reason.message : 'ذخیره اتصال‌ها ناموفق بود.',
+        reason instanceof Error ? reason.message : 'ذخیره اتصال‌ها ناموفق بود',
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   if (!settings)
     return (
       <section className="admin-page">
-        <div className="admin-loading">{message || 'در حال دریافت…'}</div>
+        {message ? (
+          <div className="admin-error" role="alert">
+            {message}
+          </div>
+        ) : (
+          <KababLoader label="در حال دریافت تنظیمات" />
+        )}
       </section>
     );
   return (
@@ -281,15 +300,19 @@ export default function SettingsPage() {
             </label>
           </div>
         </div>
-        <button className="admin-primary" disabled={busy}>
-          ذخیره تنظیمات
+        <button className="admin-primary" disabled={busy !== null}>
+          {busy === 'settings' ? (
+            <KababLoader variant="inline" label="در حال ذخیره" />
+          ) : (
+            'ذخیره تنظیمات'
+          )}
         </button>
       </form>
       {integrations && (
         <section className="admin-panel integration-panel">
           <h2>درگاه پرداخت و پیامک</h2>
           <p className="section-note">
-            فعال‌سازی فقط زمانی ممکن است که سرویس در محیط سرور پیکربندی شده باشد.
+            فعال‌سازی فقط زمانی ممکن است که سرویس در محیط سرور پیکربندی شده باشد
           </p>
           <div className="integration-status">
             <article>
@@ -339,57 +362,103 @@ export default function SettingsPage() {
                     })
                   }
                 />
-                پیامک فعال
+                ارسال پیامک سفارش‌ها
               </label>
             </article>
           </div>
           {integrations.notifications.settings && (
-            <div className="check-row wide">
-              {(
-                [
-                  ['notifyOrderSubmitted', 'ثبت سفارش'],
-                  ['notifyOrderConfirmed', 'تایید سفارش'],
-                  ['notifyOrderReady', 'آماده تحویل'],
-                  ['notifyOrderDispatched', 'ارسال سفارش'],
-                  ['notifyOrderCancelled', 'لغو سفارش'],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={integrations.notifications.settings![key]}
-                    onChange={(event) =>
-                      setIntegrations({
-                        ...integrations,
-                        notifications: {
-                          ...integrations.notifications,
-                          settings: {
-                            ...integrations.notifications.settings!,
-                            [key]: event.target.checked,
-                          },
-                        },
-                      })
-                    }
-                  />
-                  {label}
+            <>
+              <div className="admin-sms-recipient">
+                <label htmlFor="order-recipient">
+                  شماره موبایل مدیر برای سفارش جدید
                 </label>
-              ))}
-            </div>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  id="order-recipient"
+                  autoComplete="off"
+                  placeholder="09xxxxxxxxx"
+                  value={integrations.notifications.settings.adminMobile ?? ''}
+                  onChange={(e) =>
+                    setIntegrations({
+                      ...integrations,
+                      notifications: {
+                        ...integrations.notifications,
+                        settings: {
+                          ...integrations.notifications.settings!,
+                          adminMobile: e.target.value,
+                        },
+                      },
+                    })
+                  }
+                />
+                <small>
+                  برای توقف اعلان مدیر، شماره را پاک و تنظیمات را ذخیره کنید
+                  <br />
+                  {!integrations.notifications.adminTemplateReady
+                    ? 'الگوی پیامک مدیر هنوز متصل نیست'
+                    : !integrations.notifications.enabled
+                      ? 'ارسال پیامک سفارش‌ها خاموش است'
+                      : ''}
+                </small>
+                <small>
+                  {integrations.notifications.configured
+                    ? 'ورود پیامکی الزامی است'
+                    : 'تا اتصال سرویس ورود، سفارش مهمان فعال است'}
+                </small>
+              </div>
+              <h3>پیامک‌های مشتری</h3>
+              <div className="check-row wide">
+                {(
+                  [
+                    ['notifyOrderSubmitted', 'ثبت سفارش'],
+                    ['notifyOrderConfirmed', 'تایید سفارش'],
+                    ['notifyOrderReady', 'آماده تحویل'],
+                    ['notifyOrderDispatched', 'ارسال سفارش'],
+                    ['notifyOrderCancelled', 'لغو سفارش'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      checked={integrations.notifications.settings![key]}
+                      onChange={(event) =>
+                        setIntegrations({
+                          ...integrations,
+                          notifications: {
+                            ...integrations.notifications,
+                            settings: {
+                              ...integrations.notifications.settings!,
+                              [key]: event.target.checked,
+                            },
+                          },
+                        })
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </>
           )}
           <button
             type="button"
             className="admin-primary"
-            disabled={busy}
+            disabled={busy !== null}
             onClick={() => void saveIntegrations()}
           >
-            ذخیره اتصال‌ها
+            {busy === 'connections' ? (
+              <KababLoader variant="inline" label="در حال ذخیره" />
+            ) : (
+              'ذخیره اتصال‌ها'
+            )}
           </button>
         </section>
       )}
       <section className="admin-panel">
         <h2>ساعات کاری</h2>
         <p className="section-note">
-          ساعتی از پیش فرض نشده؛ هر روز را براساس اطلاعات واقعی تنظیم کنید.
+          ساعت شروع و پایان کار یا تعطیلی هر روز را مشخص کنید
         </p>
         <div className="hours-grid">
           {hours.map((h, index) => (
@@ -445,16 +514,20 @@ export default function SettingsPage() {
         </div>
         <button
           className="admin-primary"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={() => void saveHours()}
         >
-          ذخیره ساعات
+          {busy === 'hours' ? (
+            <KababLoader variant="inline" label="در حال ذخیره" />
+          ) : (
+            'ذخیره ساعات'
+          )}
         </button>
       </section>
       <form className="admin-panel password-form" onSubmit={changePassword}>
         <h2>تغییر رمز عبور</h2>
         <p className="section-note">
-          پس از تغییر، همه نشست‌های دیگر بسته می‌شوند.
+          پس از تغییر، همه نشست‌های دیگر بسته می‌شوند
         </p>
         <div className="form-grid">
           <label>
@@ -481,8 +554,12 @@ export default function SettingsPage() {
             />
           </label>
         </div>
-        <button className="admin-primary" disabled={busy}>
-          تغییر رمز
+        <button className="admin-primary" disabled={busy !== null}>
+          {busy === 'password' ? (
+            <KababLoader variant="inline" label="در حال ذخیره" />
+          ) : (
+            'تغییر رمز'
+          )}
         </button>
       </form>
     </section>

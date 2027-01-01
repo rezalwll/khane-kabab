@@ -8,7 +8,7 @@ export default function CartPage() {
         <div className="simple-heading">
           <span>سفارش شما</span>
           <h1>سبد خرید</h1>
-          <p>اقلام را بررسی کنید و سپس سفارش را نهایی کنید.</p>
+          <p>اقلام را بررسی کنید و سپس سفارش را نهایی کنید</p>
         </div>
         <CartPageContent />
       </div>

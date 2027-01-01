@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { adminApi } from '@/lib/api/admin';
@@ -38,7 +39,7 @@ export default function SystemPage() {
       setError('');
     } catch (reason) {
       setError(
-        reason instanceof Error ? reason.message : 'وضعیت سیستم دریافت نشد.',
+        reason instanceof Error ? reason.message : 'وضعیت سیستم دریافت نشد',
       );
     }
   }, []);
@@ -60,7 +61,7 @@ export default function SystemPage() {
       </div>
       {error && <div className="admin-notice">{error}</div>}
       {!data && !error ? (
-        <div className="admin-loading">در حال دریافت…</div>
+        <KababLoader label="در حال بررسی وضعیت سیستم" />
       ) : (
         data && (
           <div className="system-grid">

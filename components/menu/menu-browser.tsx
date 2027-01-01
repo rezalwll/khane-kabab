@@ -1,18 +1,18 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { restaurant } from '@/data/restaurant';
-import { Phone, Search, X } from 'lucide-react';
-import { getMenu } from '@/lib/api/menu';
-import { apiProductToFood } from '@/lib/menu-adapter';
+import { Search, X } from 'lucide-react';
+import { getDisplayMenu } from '@/lib/api/menu';
+import { apiProductToFood, fallbackImage } from '@/lib/menu-adapter';
 import type { Food } from '@/types/food';
 import { FoodCard } from './food-card';
-type MenuFilter = 'all' | 'featured' | 'available';
+type MenuFilter = 'all' | 'available';
 const normalize = (value: string) =>
   value
     .trim()
     .replace(/ي/g, 'ی')
     .replace(/ك/g, 'ک')
-    .replace(/[\s\u200c]/g, '')
+    .replace(/[\s\u200c\u064b-\u065f]/g, '')
     .replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
     .toLocaleLowerCase('fa-IR');
 
@@ -29,7 +29,7 @@ export function MenuBrowser() {
   const browser = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
-    getMenu()
+    getDisplayMenu()
       .then((data) => {
         if (!active) return;
         setLoadError('');
@@ -42,7 +42,7 @@ export function MenuBrowser() {
         setCategories(['همه', ...data.categories.map((group) => group.name)]);
       })
       .catch(() => {
-        if (active) setLoadError('ارتباط با سامانه سفارش برقرار نیست.');
+        if (active) setLoadError('ارتباط با سامانه سفارش برقرار نیست');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,25 +63,33 @@ export function MenuBrowser() {
   }, []);
 
   const shown = useMemo(() => {
-    const normalized = normalize(query);
-    return foods.filter(
-      (food) =>
-        (category === 'همه' || food.category === category) &&
-        (!normalized ||
-          normalize(`${food.title} ${food.shortDescription}`).includes(
-            normalized,
-          )) &&
-        (filter !== 'featured' || food.featured) &&
-        (filter !== 'available' || food.available),
-    );
+    const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
+    return foods.filter((food) => {
+      if (category !== 'همه' && food.category !== category) return false;
+      if (category === 'همه' && terms.length && food.category === 'پرطرفدارها')
+        return false;
+      if (filter === 'available' && !food.available) return false;
+      if (!terms.length) return true;
+      const choices =
+        food.optionGroups
+          ?.filter((group) => group.isRequired)
+          .flatMap((group) => group.options.map((item) => item.title)) ?? [];
+      const searchable = normalize(
+        [
+          food.title,
+          food.shortDescription,
+          food.fullDescription,
+          ...choices,
+        ].join(' '),
+      );
+      return terms.every((term) => searchable.includes(term));
+    });
   }, [query, category, filter, foods]);
+  const resultCount = new Set(shown.map((food) => food.id)).size;
   if (loading)
     return (
       <div className="menu-browser">
-        <div className="no-results">
-          <h3>در حال دریافت منو…</h3>
-          <p>لطفاً چند لحظه صبر کنید.</p>
-        </div>
+        <KababLoader label="در حال آماده‌سازی منو" />
       </div>
     );
   if (loadError)
@@ -108,7 +116,6 @@ export function MenuBrowser() {
         {categories.map((value) => (
           <button
             type="button"
-
             role="tab"
             aria-selected={value === category}
             className={value === category ? 'active' : ''}
@@ -138,30 +145,33 @@ export function MenuBrowser() {
         ))}
       </div>
       <div className="menu-tools">
-        <label className="search-box">
-          <span className="sr-only">جستجوی غذا</span>
+        <div className="search-box">
           <Search />
           <input
             ref={searchRef}
+            aria-label="جستجوی غذا"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="مثلاً چلوکباب کوبیده..."
+            placeholder="مثلاً چلوکباب کوبیده"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              className="icon-control"
+              onClick={() => {
+                setQuery('');
+                searchRef.current?.focus();
+              }}
               aria-label="پاک کردن جستجو"
             >
               <X />
             </button>
           )}
-        </label>
+        </div>
         <div className="menu-filters" aria-label="فیلتر منو">
           {(
             [
               ['all', 'همه'],
-              ['featured', 'پیشنهادها'],
               ['available', 'موجود'],
             ] as const
           ).map(([value, label]) => (
@@ -180,42 +190,31 @@ export function MenuBrowser() {
       <div className="menu-results-heading" aria-live="polite">
         <div>
           <span>{category === 'همه' ? 'همه غذاها' : category}</span>
-          <small>{shown.length.toLocaleString('fa-IR')} انتخاب</small>
+          <small>{resultCount.toLocaleString('fa-IR')} انتخاب</small>
         </div>
       </div>
       {shown.length ? (
         categories.slice(1).map((group) => {
           const items = shown.filter((food) => food.category === group);
           if (!items.length) return null;
-          const priced = items.filter(
-            (food) => food.price > 0 || food.available,
-          );
-          const inquiry = items.filter(
-            (food) => !food.price && !food.available,
-          );
           return (
             <section className="catalog-group" key={group}>
               {category === 'همه' && <h2>{group}</h2>}
-              {priced.length > 0 && (
-                <div className="food-grid">
-                  {priced.map((food) => (
-                    <FoodCard key={food.id} food={food} />
-                  ))}
-                </div>
-              )}
-              {inquiry.length > 0 && (
-                <div className="inquiry-list">
-                  <ul>
-                    {inquiry.map((food) => (
-                      <li key={food.id}>{food.title}</li>
+              {[true, false].map((hasImage) => {
+                const cards = items.filter(
+                  (food) => (food.image !== fallbackImage) === hasImage,
+                );
+                return cards.length ? (
+                  <div
+                    className="food-grid"
+                    key={hasImage ? 'photos' : 'compact'}
+                  >
+                    {cards.map((food) => (
+                      <FoodCard key={food.id} food={food} />
                     ))}
-                  </ul>
-                  <a href={restaurant.phoneHref}>
-                    <Phone size={19} />
-                    استعلام قیمت و سفارش تلفنی
-                  </a>
-                </div>
-              )}
+                  </div>
+                ) : null;
+              })}
             </section>
           );
         })
@@ -223,7 +222,7 @@ export function MenuBrowser() {
         <div className="no-results">
           <Search />
           <h3>غذایی پیدا نشد</h3>
-          <p>جستجو یا فیلترها را تغییر دهید.</p>
+          <p>جستجو یا فیلترها را تغییر دهید</p>
           <button
             type="button"
             onClick={() => {

@@ -16,7 +16,7 @@ export function errorHandler(logger: pino.Logger) {
       {
         error: {
           code: 'INTERNAL_ERROR',
-          message: 'خطای داخلی سرور رخ داد.',
+          message: 'خطای داخلی سرور رخ داد',
           requestId,
         },
       },

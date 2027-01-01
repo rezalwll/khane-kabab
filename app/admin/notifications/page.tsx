@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { adminApi } from '@/lib/api/admin';
@@ -34,7 +35,7 @@ export default function NotificationsPage() {
       });
       setRows(result.notifications);
     } catch {
-      setMessage('فهرست پیام‌ها دریافت نشد.');
+      setMessage('فهرست پیام‌ها دریافت نشد');
     } finally {
       setLoading(false);
     }
@@ -45,10 +46,10 @@ export default function NotificationsPage() {
   const retry = async (id: string) => {
     try {
       await adminApi.retryNotification(id);
-      setMessage('پیام دوباره در صف قرار گرفت.');
+      setMessage('پیام دوباره در صف قرار گرفت');
       await load();
     } catch {
-      setMessage('تلاش مجدد ممکن نشد.');
+      setMessage('تلاش مجدد ممکن نشد');
     }
   };
   return (
@@ -78,14 +79,17 @@ export default function NotificationsPage() {
       {message && <div className="admin-notice">{message}</div>}
       <section className="admin-panel admin-notification-list">
         {loading ? (
-          <div className="admin-loading">در حال دریافت…</div>
+          <KababLoader label="در حال دریافت پیام‌ها" />
         ) : rows.length ? (
           rows.map((row) => (
             <article key={row.id}>
               <div>
                 <strong>{row.publicNumber ?? 'بدون سفارش'}</strong>
                 <small>
-                  {row.eventType} · {row.recipient}
+                  {row.eventType === 'ADMIN_NEW_ORDER'
+                    ? 'سفارش جدید برای مدیر'
+                    : row.eventType}{' '}
+                  · <bdi dir="ltr">{row.recipient}</bdi>
                 </small>
               </div>
               <span>{labels[row.status]}</span>
@@ -96,7 +100,7 @@ export default function NotificationsPage() {
             </article>
           ))
         ) : (
-          <div className="admin-empty">پیامی با این فیلتر وجود ندارد.</div>
+          <div className="admin-empty">پیامی با این فیلتر وجود ندارد</div>
         )}
       </section>
     </section>

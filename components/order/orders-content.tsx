@@ -1,10 +1,13 @@
 'use client';
+import { displayText } from '@/lib/display-text';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Clock3, PackageCheck } from 'lucide-react';
 import { formatPrice } from '@/lib/format-price';
 import { getOrder, type ApiOrderSummary } from '@/lib/api/orders';
 import { useGuestOrders } from '@/stores/guest-orders-store';
+import { customerApi } from '@/lib/api/customer';
 import { statusLabels } from './order-labels';
 
 export function OrdersContent() {
@@ -17,16 +20,23 @@ export function OrdersContent() {
   useEffect(() => {
     if (!hydrated) return;
     let active = true;
-    void Promise.allSettled(
-      access.map((item) => getOrder(item.publicNumber, item.trackingToken)),
-    )
+    void Promise.allSettled([
+      customerApi.orders().then((r) => r.orders),
+      ...access.map(async (item) => [
+        await getOrder(item.publicNumber, item.trackingToken),
+      ]),
+    ])
       .then((results) => {
         if (active) {
           setError(results.some((result) => result.status === 'rejected'));
           setOrders(
-            results.flatMap((result) =>
-              result.status === 'fulfilled' ? [result.value] : [],
-            ),
+            results
+              .flatMap((result) =>
+                result.status === 'fulfilled' ? result.value : [],
+              )
+              .sort(
+                (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+              ),
           );
         }
       })
@@ -35,20 +45,14 @@ export function OrdersContent() {
       active = false;
     };
   }, [access, hydrated, reload]);
-  if (loading)
-    return (
-      <div
-        className="mock-order order-loading"
-        aria-label="در حال بارگذاری سفارش"
-      />
-    );
+  if (loading) return <KababLoader label="در حال دریافت سفارش‌ها" />;
   if (!orders.length)
     return (
       <div className="empty-cart page-empty">
         <PackageCheck />
         <h2>
           {error
-            ? 'ارتباط با سامانه سفارش برقرار نیست.'
+            ? 'ارتباط با سامانه سفارش برقرار نیست'
             : 'هنوز سفارشی ثبت نکرده‌اید'}
         </h2>
         {error ? (
@@ -64,7 +68,7 @@ export function OrdersContent() {
           </button>
         ) : (
           <>
-            <p>بعد از ثبت سفارش، وضعیت آن را همین‌جا ببینید.</p>
+            <p>بعد از ثبت سفارش، وضعیت آن را همین‌جا ببینید</p>
             <Link href="/menu" className="primary-button">
               مشاهده منو
             </Link>
@@ -101,7 +105,8 @@ export function OrdersContent() {
                 <ul>
                   {order.items.map((item) => (
                     <li key={`${item.title}-${item.quantity}`}>
-                      {item.title} × {item.quantity.toLocaleString('fa-IR')}
+                      {displayText(item.title)} ×{' '}
+                      {item.quantity.toLocaleString('fa-IR')}
                     </li>
                   ))}
                 </ul>

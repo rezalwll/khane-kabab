@@ -90,6 +90,7 @@ export function adminNotificationRoutes(db: AppDb) {
         .update(notificationOutbox)
         .set({
           status: 'pending',
+          attempts: 0,
           nextAttemptAt: null,
           lastErrorCode: null,
           updatedAt: new Date(),

@@ -8,7 +8,7 @@ export default function FavoritesPage() {
         <div className="simple-heading">
           <span>انتخاب‌های شما</span>
           <h1>علاقه‌مندی‌ها</h1>
-          <p>غذاهایی که برای بعد نگه داشته‌اید.</p>
+          <p>غذاهایی که برای بعد نگه داشته‌اید</p>
         </div>
         <FavoritesContent />
       </div>

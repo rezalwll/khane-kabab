@@ -1,3 +1,5 @@
+import { displayText } from '../display-text';
+
 export type ApiErrorBody = {
   error: { code: string; message: string; requestId?: string };
 };
@@ -11,7 +13,7 @@ export class ApiClientError extends Error {
     super(message);
   }
 }
-const baseUrl = (
+export const baseUrl = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
 ).replace(/\/$/, '');
 export async function apiRequest<T>(
@@ -39,7 +41,7 @@ export async function apiRequest<T>(
         body && typeof body === 'object' && 'error' in body ? body.error : null;
       throw new ApiClientError(
         error?.code ?? 'API_ERROR',
-        error?.message ?? 'درخواست ناموفق بود.',
+        displayText(error?.message ?? 'درخواست ناموفق بود'),
         response.status,
         error?.requestId,
       );
@@ -48,8 +50,8 @@ export async function apiRequest<T>(
   } catch (error) {
     if (error instanceof ApiClientError) throw error;
     if (error instanceof DOMException && error.name === 'AbortError')
-      throw new ApiClientError('TIMEOUT', 'زمان پاسخ‌گویی سرور به پایان رسید.');
-    throw new ApiClientError('NETWORK_ERROR', 'ارتباط با سرور برقرار نشد.');
+      throw new ApiClientError('TIMEOUT', 'زمان پاسخ‌گویی سرور به پایان رسید');
+    throw new ApiClientError('NETWORK_ERROR', 'ارتباط با سرور برقرار نشد');
   } finally {
     clearTimeout(timeout);
   }

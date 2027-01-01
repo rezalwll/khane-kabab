@@ -3,6 +3,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(22px, 2.4vw, 36px);
 }
+.food-grid + .food-grid {
+  margin-top: clamp(22px, 2.4vw, 36px);
+}
 .food-card {
   display: flex;
   flex-direction: column;
@@ -11,6 +14,10 @@
 }
 .food-info {
   flex: 1;
+}
+.food-info .inquiry-call {
+  font-size: 14px;
+  color: var(--dark-red);
 }
 .food-info a:hover h3 {
   color: var(--dark-red);
@@ -21,13 +28,9 @@
   position: relative;
   overflow: hidden;
 }
-.food-image img,
-.kh-kitchen figure img {
-  transition: transform 0.4s;
-}
 .food-image:hover img,
 .kh-kitchen figure button:hover img {
-  transform: scale(1.045);
+  filter: brightness(0.96);
 }
 .favorite,
 .food-image b {
@@ -43,6 +46,14 @@
   place-items: center;
   width: 40px;
   height: 40px;
+}
+.food-media:not(:has(.food-image)) {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 14px 0;
+}
+.food-media:not(:has(.food-image)) .favorite {
+  position: static;
 }
 .favorite svg {
   width: 20px;
@@ -74,7 +85,6 @@
 .paper-heading,
 .paper-heading a,
 .paper-call,
-.inquiry-list a,
 .breadcrumbs,
 .product-row,
 .thumbs,
@@ -106,8 +116,7 @@
 }
 .menu-intro a,
 .paper-heading a,
-.paper-call,
-.inquiry-list a {
+.paper-call {
   width: fit-content;
   font-weight: bold;
   color: var(--dark-red);
@@ -115,9 +124,8 @@
 }
 .menu-intro a:hover,
 .paper-heading a:hover,
-.paper-call:hover,
-.inquiry-list a:hover {
-  text-decoration: underline;
+.paper-call:hover {
+  color: var(--red);
 }
 .menu-plates {
   width: 45%;
@@ -154,7 +162,7 @@
   white-space: nowrap;
   font-weight: bold;
   border-radius: 12px;
-  padding: 9px 22px;
+  padding: 9px 15px;
 }
 .category-tabs :is(a, button):hover,
 .menu-filters {
@@ -165,6 +173,12 @@
 .menu-filters button.active {
   background: var(--red);
   color: white;
+}
+@media (min-width: 640px) {
+  .category-tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
 .category-tabs button:focus-visible {
   outline-offset: -3px;
@@ -179,6 +193,12 @@
   padding: 12px 16px;
   flex: 1;
   max-width: 580px;
+}
+.search-box .icon-control {
+  margin: -9px 0 -9px -10px;
+}
+.search-box .icon-control:hover {
+  color: var(--red);
 }
 .search-box > svg {
   color: var(--red);
@@ -223,21 +243,11 @@
   width: 6px;
   height: 26px;
 }
-.inquiry-list,
 .no-results {
   box-shadow: var(--shadow);
   border-radius: 22px;
   background: white;
   padding: 32px;
-}
-.inquiry-list ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px 24px;
-}
-.inquiry-list li {
-  padding: 10px;
-  border-bottom: 1px solid var(--line);
 }
 .no-results {
   text-align: center;
@@ -273,9 +283,26 @@
   border-radius: 18px;
   background: white;
 }
-.paper-columns section:nth-child(-n + 2) {
-  grid-row: span 3;
+.paper-columns #popular {
+  grid-column: 1 / -1;
 }
+.paper-columns #popular ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  column-gap: 24px;
+}
+@media (min-width: 1001px), print {
+  .paper-columns :is(#chelo-kebab, #kebabs) {
+    grid-row: span 5;
+  }
+}
+@media print {
+  .paper-columns #popular ul {
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 4mm;
+  }
+}
+
 .paper-columns h2 {
   background: var(--rose);
   color: var(--dark-red);
@@ -338,12 +365,11 @@
 .thumbs button {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1;
   border-radius: 32px;
   box-shadow: var(--shadow);
 }
-.product-gallery img {
-  object-fit: cover;
+.thumbs button {
+  align-self: center;
 }
 .thumbs {
   margin-top: 22px;
@@ -548,14 +574,6 @@
     padding: 6px;
     font-size: 14px;
   }
-  .inquiry-list {
-    padding: 15px;
-  }
-  .inquiry-list ul {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    font-size: 14px;
-  }
   .paper-heading a {
     margin: 0 0 0 auto;
   }
@@ -575,7 +593,8 @@
     top: 0;
   }
   .main-photo {
-    aspect-ratio: 1.38;
+    max-width: 460px;
+    margin-inline: auto;
     border-radius: 22px;
   }
   .breadcrumbs {
@@ -694,7 +713,24 @@
   .menu-intro h1 {
     font-size: 17px;
   }
-  .inquiry-list ul {
-    grid-template-columns: 1fr;
+}
+
+.serving-details {
+  display: block;
+  background: var(--rose);
+  color: var(--ink);
+  padding: 12px 16px;
+  margin-top: 14px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.paper-columns li .paper-choices {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 400;
+}
+@media print {
+  .paper-columns li {
+    padding-block: 0.9mm;
   }
 }

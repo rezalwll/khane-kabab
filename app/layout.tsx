@@ -3,6 +3,7 @@ import './globals.css';
 import './home.css';
 import './catalog.css';
 import './orders.css';
+import './loader.css';
 import { SiteChrome } from '@/components/layout/site-chrome';
 import { StoreHydrator } from '@/components/shared/store-hydrator';
 import { ToastRegion } from '@/components/shared/toast-region';
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   },
   title: 'خانه کباب طهران | سفارش آنلاین کباب و غذای ایرانی',
   description:
-    'سفارش آنلاین انواع چلوکباب، جوجه کباب و غذاهای اصیل ایرانی از خانه کباب طهران.',
+    'سفارش آنلاین انواع چلوکباب، جوجه کباب و غذاهای اصیل ایرانی از خانه کباب طهران',
   openGraph: {
     title: 'خانه کباب طهران',
     description: 'طعم اصیل ایران، در کنار شما',

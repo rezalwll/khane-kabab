@@ -91,6 +91,15 @@ export function adminOrderRoutes(db: AppDb, env: Env, logger: pino.Logger) {
       },
     });
   });
+  app.get('/recent', async (c) => {
+    const recent = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .orderBy(desc(orders.createdAt), desc(orders.id))
+      .limit(30);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ ids: recent.map((row) => row.id) });
+  });
   app.get('/:id', async (c) => {
     const [order] = await db
       .select()

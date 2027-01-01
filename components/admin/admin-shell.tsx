@@ -12,6 +12,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { OrderAlerts } from './order-alerts';
 import { useAdminAuth } from './admin-auth';
 const links = [
   ['/admin', 'داشبورد', LayoutDashboard],
@@ -58,6 +59,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </span>
             <strong>{user?.displayName}</strong>
           </div>
+          <OrderAlerts />
           <button
             className="admin-logout"
             type="button"

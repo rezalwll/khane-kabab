@@ -38,7 +38,7 @@ const imageSchema = z.object({
   sortOrder: sort.default(0),
   isPrimary: z.boolean().default(false),
 });
-const productCreate = z.object({
+const productFields = z.object({
   categoryId: id,
   slug: z
     .string()
@@ -47,17 +47,27 @@ const productCreate = z.object({
     .max(120)
     .regex(/^[a-z0-9-]+$/),
   title: z.string().trim().min(1).max(160),
-  shortDescription: z.string().trim().max(500).default(''),
-  description: z.string().trim().max(5000).default(''),
-  priceToman: price,
+  shortDescription: z.string().trim().max(500),
+  description: z.string().trim().max(5000),
+  priceToman: price.positive(),
   compareAtPriceToman: price.nullable().optional(),
-  isActive: z.boolean().default(true),
-  isAvailable: z.boolean().default(true),
-  isFeatured: z.boolean().default(false),
-  sortOrder: sort.default(0),
+  isActive: z.boolean(),
+  isAvailable: z.boolean(),
+  isFeatured: z.boolean(),
+  sortOrder: sort,
   images: z.array(imageSchema).max(12).optional(),
 });
-const productPatch = productCreate.partial();
+// Defaults belong only to new products. A price-only edit must preserve
+// the description, visibility, availability, featured flag and ordering.
+const productPatch = productFields.partial();
+const productCreate = productFields.extend({
+  shortDescription: productFields.shape.shortDescription.default(''),
+  description: productFields.shape.description.default(''),
+  isActive: productFields.shape.isActive.default(true),
+  isAvailable: productFields.shape.isAvailable.default(true),
+  isFeatured: productFields.shape.isFeatured.default(false),
+  sortOrder: sort.default(0),
+});
 const groupCreate = z
   .object({
     name: z.string().trim().min(1).max(160),

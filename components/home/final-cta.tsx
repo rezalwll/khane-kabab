@@ -9,7 +9,7 @@ export function FinalCta() {
           type="search"
           name="search"
           aria-label="جستجوی غذا"
-          placeholder="نام غذا را بنویسید…"
+          placeholder="نام غذا را بنویسید"
         />
         <button type="submit" className="kh-button">
           جستجو در منو <ArrowLeft size={18} />

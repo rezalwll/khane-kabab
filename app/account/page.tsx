@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  ChevronLeft,
-  Heart,
-  ShoppingBag,
-  PackageCheck,
-  UserRound,
-} from 'lucide-react';
+import { CustomerAccount } from '@/components/account/customer-login';
+import { ChevronLeft, Heart, ShoppingBag, PackageCheck } from 'lucide-react';
 export const metadata: Metadata = { title: 'حساب من | خانه کباب طهران' };
 
 const links = [
@@ -23,15 +18,7 @@ export default function AccountPage() {
           <h1>حساب من</h1>
         </div>
         <section className="account-card">
-          <div className="account-person">
-            <UserRound />
-            <div>
-              <strong>مهمان خانه کباب</strong>
-              <small>
-                سفارش‌ها و علاقه‌مندی‌های شما در همین مرورگر ذخیره می‌شوند.
-              </small>
-            </div>
-          </div>
+          <CustomerAccount />
           <nav aria-label="گزینه‌های حساب">
             {links.map(([href, Icon, label, note]) => (
               <Link key={href} href={href}>

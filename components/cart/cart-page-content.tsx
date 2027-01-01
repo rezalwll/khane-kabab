@@ -1,4 +1,6 @@
 'use client';
+import { displayText } from '@/lib/display-text';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -14,7 +16,7 @@ import { cartItemsToApiLines } from '@/lib/cart-api';
 
 export function CartPageContent() {
   const { items, increment, decrement, removeItem } = useCart();
-  const { couponCode, setCoupon, removeCoupon } = useOrderStore();
+  const { hydrated, couponCode, setCoupon, removeCoupon } = useOrderStore();
   const showToast = useToastStore((state) => state.show);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -46,7 +48,7 @@ export function CartPageContent() {
         setError(result.reason ?? 'کد تخفیف معتبر نیست');
       }
     } catch {
-      setError('ارتباط با سامانه سفارش برقرار نیست.');
+      setError('ارتباط با سامانه سفارش برقرار نیست');
     } finally {
       setApplying(false);
     }
@@ -55,12 +57,13 @@ export function CartPageContent() {
     removeCoupon();
     showToast('کد تخفیف حذف شد');
   };
+  if (!hydrated) return <KababLoader label="در حال دریافت سبد خرید" />;
   if (!items.length)
     return (
       <div className="empty-cart page-empty">
         <ShoppingBag />
         <h2>سبد خرید شما خالی است</h2>
-        <p>از منوی امروز یک غذای خوش‌طعم انتخاب کنید.</p>
+        <p>از منوی امروز یک غذای خوش‌طعم انتخاب کنید</p>
         <Link href="/menu" className="primary-button">
           مشاهده منو
         </Link>
@@ -85,7 +88,7 @@ export function CartPageContent() {
               <h3>{item.titleSnapshotForUI}</h3>
               <p>
                 {item.selectedOptions.map((addon) => addon.title).join('، ') ||
-                  item.shortDescriptionSnapshotForUI}
+                  displayText(item.shortDescriptionSnapshotForUI)}
               </p>
               {item.note && <p>یادداشت: {item.note}</p>}
               <strong>
@@ -133,7 +136,12 @@ export function CartPageContent() {
               <strong>{couponCode}</strong>
               <small>کد تخفیف</small>
             </span>
-            <button type="button" onClick={remove} aria-label="حذف کد تخفیف">
+            <button
+              type="button"
+              className="icon-control"
+              onClick={remove}
+              aria-label="حذف کد تخفیف"
+            >
               <X />
             </button>
           </div>
@@ -154,7 +162,11 @@ export function CartPageContent() {
                 onClick={apply}
                 disabled={applying || !code.trim()}
               >
-                {applying ? 'در حال بررسی…' : 'اعمال'}
+                {applying ? (
+                  <KababLoader variant="inline" label="بررسی" />
+                ) : (
+                  'اعمال'
+                )}
               </button>
             </div>
             {error && (
@@ -194,7 +206,7 @@ export function CartPageContent() {
         <Link href="/checkout" className="primary-button">
           ادامه و ثبت سفارش
         </Link>
-        <small>هزینه نهایی با انتخاب نحوه دریافت به‌روز می‌شود.</small>
+        <small>هزینه نهایی با انتخاب نحوه دریافت به‌روز می‌شود</small>
       </aside>
     </div>
   );

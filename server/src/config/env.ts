@@ -27,6 +27,16 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   SMS_PROVIDER: z.string().default('disabled'),
+  SMS_PROVIDER_USERNAME: z.string().trim().default(''),
+  SMS_PROVIDER_API_KEY: z.string().trim().default(''),
+  SMS_PROVIDER_OTP_TEMPLATE: z.string().trim().default(''),
+  SMS_ADMIN_ORDER_TEMPLATE: z.string().trim().default(''),
+  SMS_ORDER_SUBMITTED_TEMPLATE: z.string().trim().default(''),
+  SMS_ORDER_CONFIRMED_TEMPLATE: z.string().trim().default(''),
+  SMS_READY_PICKUP_TEMPLATE: z.string().trim().default(''),
+  SMS_DISPATCHED_TEMPLATE: z.string().trim().default(''),
+  SMS_CANCELLED_TEMPLATE: z.string().trim().default(''),
+  OTP_SECRET: z.string().default(''),
   SMS_PROVIDER_CONFIGURED: z
     .string()
     .default('false')
@@ -51,6 +61,17 @@ export type Env = z.infer<typeof envSchema> & {
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.parse(source);
+  if (
+    parsed.SMS_PROVIDER_CONFIGURED &&
+    (parsed.SMS_PROVIDER !== 'melipayamak' ||
+      !parsed.SMS_PROVIDER_USERNAME ||
+      !parsed.SMS_PROVIDER_API_KEY ||
+      !/^\d+$/.test(parsed.SMS_PROVIDER_OTP_TEMPLATE) ||
+      parsed.OTP_SECRET.length < 32)
+  )
+    throw new Error(
+      'Incomplete Melipayamak credentials, OTP template or OTP_SECRET',
+    );
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);

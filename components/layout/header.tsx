@@ -24,8 +24,25 @@ export function Header() {
         toggle.current?.focus();
       }
     };
+    const closeOutside = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        !navigation.current?.contains(event.target) &&
+        !toggle.current?.contains(event.target)
+      )
+        closeMenu();
+    };
+    const desktop = window.matchMedia('(min-width:721px)');
     document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    desktop.addEventListener('change', closeMenu);
+    return () => {
+      document.removeEventListener('keydown', dismiss);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      desktop.removeEventListener('change', closeMenu);
+    };
   }, [expanded]);
   return (
     <header className="kh-header kh-wrap">

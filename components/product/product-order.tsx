@@ -4,7 +4,6 @@ import { Check, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { restaurant } from '@/data/restaurant';
 import { formatPrice } from '@/lib/format-price';
 import { useCart } from '@/stores/cart-store';
-import { useToastStore } from '@/stores/toast-store';
 import type { Addon, Food } from '@/types/food';
 
 export function ProductOrder({ food }: { food: Food }) {
@@ -13,14 +12,14 @@ export function ProductOrder({ food }: { food: Food }) {
   const [note, setNote] = useState('');
   const [selectionError, setSelectionError] = useState('');
   const addItem = useCart((state) => state.addItem);
-  const showToast = useToastStore((state) => state.show);
   const total = useMemo(
     () =>
       (food.price + selected.reduce((sum, addon) => sum + addon.price, 0)) *
       quantity,
     [food.price, selected, quantity],
   );
-  const toggle = (addon: Addon) =>
+  const toggle = (addon: Addon) => {
+    setSelectionError('');
     setSelected((current) => {
       const group = food.optionGroups?.find(
         (value) => value.id === addon.groupId,
@@ -43,6 +42,7 @@ export function ProductOrder({ food }: { food: Food }) {
         return current;
       return [...current, addon];
     });
+  };
   const add = () => {
     if (!food.available) return;
     const invalid = food.optionGroups?.find(
@@ -51,37 +51,49 @@ export function ProductOrder({ food }: { food: Food }) {
         Math.max(group.minSelect, group.isRequired ? 1 : 0),
     );
     if (invalid) {
+      document
+        .getElementById('food-options')
+        ?.scrollIntoView({ block: 'center' });
       setSelectionError(
-        `از بخش «${invalid.name}» حداقل ${Math.max(invalid.minSelect, 1).toLocaleString('fa-IR')} مورد انتخاب کنید.`,
+        `از بخش «${invalid.name}» حداقل ${Math.max(invalid.minSelect, 1).toLocaleString('fa-IR')} مورد انتخاب کنید`,
       );
       return;
     }
     setSelectionError('');
     addItem(food, quantity, selected, note);
-    showToast(`${food.title} به سبد خرید اضافه شد`);
   };
   if (!food.price && !food.available)
     return (
       <div className="product-info">
         <span className="product-badge">{food.category}</span>
         <h1>{food.title}</h1>
-        <p>برای قیمت روز و سفارش با رستوران تماس بگیرید.</p>
+        {food.fullDescription !== food.title && <p>{food.fullDescription}</p>}
+        <p>برای قیمت روز و سفارش با رستوران تماس بگیرید</p>
         <a href={restaurant.phoneHref} className="primary-button">
           تماس با خانه کباب
         </a>
       </div>
     );
+  const [main, ...extras] = food.fullDescription.split('\n');
+  const hasRequired = food.optionGroups?.some(
+    (group) => group.isRequired || group.minSelect > 0,
+  );
   return (
     <div className="product-info">
       <span className="product-badge">{food.tags[0] ?? food.category}</span>
       <h1>{food.title}</h1>
-      <p>{food.fullDescription}</p>
+      <p>
+        {main}
+        {extras.length > 0 && (
+          <span className="serving-details">{extras.join(' ')}</span>
+        )}
+      </p>
       <strong className="product-price">{formatPrice(food.price)}</strong>
       <hr />
       <div className="product-row">
         <div>
           <h2>تعداد</h2>
-          <small>حداقل یک پرس</small>
+          <small>حداقل یک عدد</small>
         </div>
         <div className="qty large" aria-label="انتخاب تعداد">
           <button
@@ -106,8 +118,8 @@ export function ProductOrder({ food }: { food: Food }) {
       {(food.optionGroups?.length ?? 0) > 0 && (
         <>
           <hr />
-          <fieldset className="addons">
-            <legend>کنار غذا</legend>
+          <fieldset className="addons" id="food-options">
+            <legend>{hasRequired ? 'انتخاب شما' : 'کنار غذا'}</legend>
             {food.optionGroups?.map((group) => (
               <div key={group.id}>
                 <p>
@@ -138,7 +150,9 @@ export function ProductOrder({ food }: { food: Food }) {
                         />
                         <i aria-hidden="true">{checked && <Check />}</i>
                         <span>{addon.title}</span>
-                        <strong>+ {formatPrice(addon.price)}</strong>
+                        {addon.price > 0 && (
+                          <strong>+ {formatPrice(addon.price)}</strong>
+                        )}
                       </label>
                     );
                   })}
@@ -161,7 +175,7 @@ export function ProductOrder({ food }: { food: Food }) {
           value={note}
           onChange={(event) => setNote(event.target.value)}
           maxLength={160}
-          placeholder="مثلاً برنج کم‌روغن باشد..."
+          placeholder={hasRequired ? 'توضیحات سفارش' : 'مثلاً برنج کم‌روغن باشد'}
         />
       </label>
       <button

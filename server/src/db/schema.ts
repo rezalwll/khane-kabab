@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   check,
   index,
   integer,
@@ -346,11 +347,48 @@ export const openingHours = pgTable(
   ],
 );
 
+export const customers = pgTable('customers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  mobile: text('mobile').unique().notNull(),
+  name: text('name'),
+  ...timestamps,
+});
+
+export const customerSessions = pgTable(
+  'customer_sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('customer_sessions_expiry_idx').on(t.expiresAt)],
+);
+
+export const customerCodes = pgTable('customer_codes', {
+  mobile: text('mobile').primaryKey(),
+  codeHash: text('code_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+export const menuPhotos = pgTable('menu_photos', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  content: bytea('content').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const orders = pgTable(
   'orders',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     clientOrderId: uuid('client_order_id').notNull(),
+    customerId: uuid('customer_id').references(() => customers.id),
     publicNumber: text('public_number').notNull(),
     trackingTokenHash: text('tracking_token_hash').notNull(),
     status: orderStatusEnum('status').default('submitted').notNull(),
@@ -385,6 +423,7 @@ export const orders = pgTable(
     uniqueIndex('orders_public_number_uidx').on(table.publicNumber),
     index('orders_status_idx').on(table.status),
     index('orders_created_at_idx').on(table.createdAt),
+    index('orders_customer_created_idx').on(table.customerId, table.createdAt),
     check('orders_subtotal_nonnegative', sql`${table.subtotalToman} >= 0`),
     check('orders_discount_nonnegative', sql`${table.discountToman} >= 0`),
     check(
@@ -467,6 +506,7 @@ export const notificationOutbox = pgTable(
 export const notificationSettings = pgTable('notification_settings', {
   id: uuid('id').defaultRandom().primaryKey(),
   smsEnabled: boolean('sms_enabled').default(false).notNull(),
+  adminMobile: text('admin_mobile'),
   provider: text('provider'),
   notifyOrderSubmitted: boolean('notify_order_submitted')
     .default(true)

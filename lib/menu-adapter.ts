@@ -1,10 +1,12 @@
+import { baseUrl } from '@/lib/api/client';
 import type { ApiProduct } from '@/lib/api/menu';
 import type { Food } from '@/types/food';
 
-const fallbackImage = '/brand/tehran.png';
+export const fallbackImage = '/brand/tehran.png';
 
 export function safeImageUrl(value?: string) {
   if (!value) return fallbackImage;
+  if (value.startsWith('/api/v1/photos/')) return baseUrl + value;
   if (value.startsWith('/')) return value;
   try {
     const url = new URL(value);

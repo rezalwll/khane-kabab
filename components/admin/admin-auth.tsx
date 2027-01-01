@@ -1,4 +1,5 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import {
   createContext,
   useCallback,
@@ -18,7 +19,7 @@ const AuthContext = createContext<State | null>(null);
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<State['status']>('loading');
   const [user, setUser] = useState<AdminProfile | null>(null);
-  const pathname = usePathname();
+  const onLoginPage = usePathname() === '/admin/login';
   const router = useRouter();
   const refresh = useCallback(async () => {
     setStatus('loading');
@@ -32,7 +33,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
   useEffect(() => {
-    if (pathname === '/admin/login') {
+    if (onLoginPage) {
       queueMicrotask(() => {
         setStatus('unauthenticated');
         setUser(null);
@@ -40,7 +41,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     queueMicrotask(() => void refresh());
-  }, [pathname, refresh]);
+  }, [onLoginPage, refresh]);
   const logout = async () => {
     try {
       await adminApi.logout();
@@ -65,12 +66,7 @@ export function AdminAuthGuard({ children }: { children: React.ReactNode }) {
     if (status === 'unauthenticated') router.replace('/admin/login');
   }, [status, router]);
   if (status === 'loading')
-    return (
-      <div className="admin-auth-state">
-        <span className="admin-loader" />
-        <strong>در حال بررسی نشست…</strong>
-      </div>
-    );
+    return <KababLoader variant="page" label="در حال بررسی دسترسی" />;
   if (status === 'unauthenticated') return null;
   return <>{children}</>;
 }

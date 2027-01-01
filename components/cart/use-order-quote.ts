@@ -38,7 +38,7 @@ export function useOrderQuote(
               message:
                 reason instanceof Error
                   ? reason.message
-                  : 'امکان بررسی قیمت وجود ندارد.',
+                  : 'امکان بررسی قیمت وجود ندارد',
             });
         });
     }, 200);

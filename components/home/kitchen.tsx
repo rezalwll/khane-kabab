@@ -19,6 +19,12 @@ export function Kitchen() {
   const [photo, caption] = photos[index];
   const move = (offset: number) =>
     setIndex((value) => (value + offset + photos.length) % photos.length);
+  const navigate = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowLeft') move(1);
+    else if (event.key === 'ArrowRight') move(-1);
+    else return;
+    event.preventDefault();
+  };
   return (
     <section className="kh-kitchen kh-wrap kh-block">
       <span className="kh-label">گالری عکس</span>
@@ -46,9 +52,16 @@ export function Kitchen() {
           </figure>
         ))}
       </div>
-      <dialog className="photo-viewer" ref={dialog} aria-label="عکس‌های رستوران">
+      <dialog
+        className="photo-viewer"
+        ref={dialog}
+        aria-label="عکس‌های رستوران"
+        closedby="any"
+      >
         <button
           type="button"
+          className="icon-control"
+          onKeyDown={navigate}
           aria-label="بستن عکس"
           onClick={() => dialog.current?.close()}
         >
@@ -60,11 +73,23 @@ export function Kitchen() {
           loading="lazy"
         />
         <div>
-          <button type="button" aria-label="عکس قبلی" onClick={() => move(-1)}>
+          <button
+            type="button"
+            className="icon-control"
+            onKeyDown={navigate}
+            aria-label="عکس قبلی"
+            onClick={() => move(-1)}
+          >
             <ChevronRight />
           </button>
           <span aria-live="polite">{caption}</span>
-          <button type="button" aria-label="عکس بعدی" onClick={() => move(1)}>
+          <button
+            type="button"
+            className="icon-control"
+            onKeyDown={navigate}
+            aria-label="عکس بعدی"
+            onClick={() => move(1)}
+          >
             <ChevronLeft />
           </button>
         </div>

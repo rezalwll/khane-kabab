@@ -1,4 +1,6 @@
 'use client';
+import { DirectionsLink } from '@/components/shared/directions-link';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, PackageCheck } from 'lucide-react';
@@ -19,23 +21,17 @@ export function SuccessContent() {
       'order',
     );
     const access = orders.find((item) => item.publicNumber === publicNumber);
-    if (!access) {
+    if (!publicNumber) {
       queueMicrotask(() =>
-        setError('دسترسی پیگیری این سفارش در این مرورگر پیدا نشد.'),
+        setError('دسترسی پیگیری این سفارش در این مرورگر پیدا نشد'),
       );
       return;
     }
-    getOrder(access.publicNumber, access.trackingToken)
+    getOrder(publicNumber, access?.trackingToken)
       .then(setOrder)
-      .catch(() => setError('ارتباط با سامانه سفارش برقرار نیست.'));
+      .catch(() => setError('ارتباط با سامانه سفارش برقرار نیست'));
   }, [orders, hydrated, reload]);
-  if (!hydrated)
-    return (
-      <div
-        className="success-card order-loading"
-        aria-label="در حال آماده‌سازی پیگیری"
-      />
-    );
+  if (!hydrated) return <KababLoader label="در حال دریافت سفارش" />;
   if (error)
     return (
       <div className="success-card">
@@ -57,13 +53,7 @@ export function SuccessContent() {
         </Link>
       </div>
     );
-  if (!order)
-    return (
-      <div
-        className="success-card order-loading"
-        aria-label="در حال دریافت سفارش"
-      />
-    );
+  if (!order) return <KababLoader label="در حال دریافت سفارش" />;
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
   return (
     <div className="success-card">
@@ -72,7 +62,10 @@ export function SuccessContent() {
       </div>
       <span>سفارش با موفقیت ثبت شد</span>
       <h1>سفارش شما به رستوران رسید</h1>
-      <p>وضعیت جدید سفارش را در صفحه پیگیری ببینید.</p>
+      <p>وضعیت جدید سفارش را در صفحه پیگیری ببینید</p>
+      {order.fulfillmentType === 'pickup' &&
+        order.status !== 'cancelled' &&
+        order.status !== 'delivered' && <DirectionsLink />}
       <div className="order-facts order-facts-grid">
         <div>
           <small>شماره سفارش</small>

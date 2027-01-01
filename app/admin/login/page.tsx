@@ -1,6 +1,7 @@
 'use client';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useState } from 'react';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Logo } from '@/components/shared/logo';
 import { adminApi } from '@/lib/api/admin';
@@ -22,7 +23,7 @@ export default function AdminLoginPage() {
       await refresh();
       router.replace('/admin');
     } catch {
-      setError('نام کاربری یا رمز عبور نادرست است.');
+      setError('نام کاربری یا رمز عبور نادرست است');
     } finally {
       setLoading(false);
     }
@@ -34,7 +35,7 @@ export default function AdminLoginPage() {
         <div>
           <span>محیط امن مدیریت</span>
           <h1>ورود به پنل</h1>
-          <p>برای مدیریت سفارش‌ها و منو وارد شوید.</p>
+          <p>برای مدیریت سفارش‌ها و منو وارد شوید</p>
         </div>
         <form onSubmit={submit}>
           <label>
@@ -51,6 +52,7 @@ export default function AdminLoginPage() {
             رمز عبور
             <span className="password-field">
               <input
+                aria-label="رمز عبور"
                 type={show ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
@@ -60,7 +62,8 @@ export default function AdminLoginPage() {
               <button
                 type="button"
                 onClick={() => setShow((v) => !v)}
-                aria-label="نمایش رمز"
+                aria-label={show ? 'پنهان کردن رمز' : 'نمایش رمز'}
+                aria-pressed={show}
               >
                 {show ? <EyeOff /> : <Eye />}
               </button>
@@ -73,10 +76,7 @@ export default function AdminLoginPage() {
           )}
           <button className="admin-primary" disabled={loading}>
             {loading ? (
-              <>
-                <LoaderCircle className="spin" />
-                در حال ورود…
-              </>
+              <KababLoader variant="inline" label="در حال ورود" />
             ) : (
               'ورود امن'
             )}

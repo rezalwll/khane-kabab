@@ -53,6 +53,10 @@ small {
   color: var(--text);
 }
 a,
+[role='link'] {
+  text-decoration: none;
+}
+a,
 button,
 input,
 textarea,
@@ -81,6 +85,24 @@ button:disabled,
 :focus-visible {
   outline: 3px solid var(--dark-red);
   outline-offset: 3px;
+}
+.icon-control {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+}
+.icon-control > svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.icon-control:focus-visible {
+  outline-offset: -3px;
 }
 .storefront {
   isolation: isolate;
@@ -135,6 +157,7 @@ button:disabled,
   color: var(--red);
 }
 .global-toast {
+  pointer-events: none;
   position: fixed;
   z-index: 110;
   left: 50%;

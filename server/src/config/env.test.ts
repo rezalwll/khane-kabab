@@ -14,6 +14,11 @@ describe('production environment validation', () => {
     expect(env.PAYMENT_PROVIDER).toBe('disabled');
     expect(env.SMS_PROVIDER).toBe('disabled');
   });
+  it('requires a real provider, template and secret before enforcing SMS login', () => {
+    expect(() => loadEnv({ ...base, SMS_PROVIDER_CONFIGURED: 'true' })).toThrow(
+      /Melipayamak/,
+    );
+  });
   it('rejects insecure admin cookies', () =>
     expect(() => loadEnv({ ...base, ADMIN_COOKIE_SECURE: 'false' })).toThrow(
       /ADMIN_COOKIE_SECURE/,

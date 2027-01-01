@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="160" viewBox="0 0 240 160" fill="none">
+  <title>منقل خانه کباب طهران</title>
+  <defs>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#ffbd27"/><stop offset="1" stop-color="#ff4522"/>
+    </linearGradient>
+    <linearGradient id="koobideh" x2="0" y2="1">
+      <stop stop-color="#ffb453"/><stop offset=".43" stop-color="#e97526"/><stop offset="1" stop-color="#9f351a"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#fc3941"/><stop offset="1" stop-color="#d40e1e"/>
+    </linearGradient>
+    <path id="smoke" d="M0 0C9-12-12-13 0-27" stroke="#9d7f76" stroke-width="4" stroke-linecap="round"/>
+    <g id="flame">
+      <path d="M0 0C-17-14 2-19-1-34 12-25 6-17 12-19L16-24C24-13 21-6 16 0Z" fill="url(#fire)"/>
+      <path d="M5 0Q0-6 9-16Q9-10 15-7L13 0Z" fill="#ffe47d"/>
+    </g>
+    <g id="rib" stroke-linecap="round">
+      <path d="M0-6Q-5-2-4 5" stroke="#7a2e1c" stroke-width="3.6"/>
+      <path d="M4-7L2-4" stroke="#ffd48b" stroke-width="2.6"/>
+    </g>
+    <path id="spark" d="M0-7Q1-1 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7Z" fill="#ff9824"/>
+  </defs>
+  <style>
+    .heat { opacity:.54 }
+    .turn,.fire,.heat,.spark { transform-box:fill-box;transform-origin:center }
+    .fire { transform-origin:50% 100% }
+    @media (prefers-reduced-motion:no-preference) {
+      .heat { animation:rise 2.25s ease-in-out infinite }
+      .fire { animation:dance .85s ease-in-out infinite alternate }
+      .turn { animation:turn 2.65s ease-in-out infinite }
+      .spark { animation:glint 1.7s ease-in-out infinite }
+      .second { animation-delay:-.72s }
+      .third { animation-delay:-1.46s }
+      .fourth { animation-delay:-.34s }
+    }
+    @keyframes rise {
+      0% { opacity:0;transform:translate(-2px,8px) scale(.78) }
+      42% { opacity:.6 }
+      100% { opacity:0;transform:translate(3px,-16px) scale(1.08) }
+    }
+    @keyframes dance {
+      0% { transform:skewX(-7deg) scaleY(.64) }
+      55% { transform:skewX(5deg) scaleY(.96) }
+      100% { transform:skewX(-3deg) scaleY(.8) }
+    }
+    @keyframes glint {
+      0%,100% { opacity:0;transform:translateY(4px) scale(.4) }
+      45% { opacity:1;transform:translateY(-2px) scale(1) }
+      85% { opacity:0;transform:translateY(-10px) scale(.65) }
+    }
+    @keyframes turn {
+      0%,24% {transform:scaleY(1)}
+      35% {transform:scaleY(.6)}
+      48%,71% {transform:scaleY(-1)}
+      83% {transform:scaleY(-.6)}
+      96%,100% {transform:scaleY(1)}
+    }
+  </style>
+
+  <ellipse cx="118" cy="147" rx="87" ry="6" fill="#591b22" opacity=".1"/>
+  <g fill="#39282c">
+    <rect x="58" y="128" width="9" height="21" rx="4" transform="rotate(13 63 128)"/>
+    <rect x="167" y="128" width="9" height="21" rx="4" transform="rotate(-13 171 128)"/>
+    <path d="M41 103l8-13h138l7 13Z"/>
+  </g>
+  <use xlink:href="#smoke" x="90" y="47" class="heat"/>
+  <use xlink:href="#smoke" x="117" y="41" class="heat second"/>
+  <use xlink:href="#smoke" x="144" y="47" class="heat third"/>
+  <use xlink:href="#spark" x="52" y="36" class="spark"/>
+  <use xlink:href="#spark" x="180" y="46" class="spark second"/>
+  <use xlink:href="#spark" x="31" y="88" class="spark third"/>
+  <use xlink:href="#spark" x="202" y="93" class="spark fourth"/>
+  <g>
+    <use xlink:href="#flame" x="54" y="108" class="fire"/>
+    <use xlink:href="#flame" x="82" y="105" class="fire second"/>
+    <use xlink:href="#flame" x="109" y="108" class="fire third"/>
+    <use xlink:href="#flame" x="137" y="106" class="fire fourth"/>
+    <use xlink:href="#flame" x="163" y="106" class="fire second"/>
+  </g>
+
+  <g stroke="#44272a" stroke-width="3.5" stroke-linejoin="round">
+    <path fill="url(#enamel)" d="M42 105h152l-7 21q-3 9-13 9H62q-10 0-13-9Z"/>
+    <rect x="37" y="100" width="162" height="10" rx="5" fill="#ff5960"/>
+  </g>
+  <path d="M45 103h90m7 0h9" stroke="#ffaaa2" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M68 122h12m10 0h9m38 0h9m10 0h12" stroke="#7e1923" stroke-width="5" stroke-linecap="round"/>
+  <path d="M118 112l4 4 5 1-1 5 1 5-5 1-4 4-4-4-5-1 1-5-1-5 5-1Z" fill="#fff5de"/>
+  <path d="M118 117l5 5-5 5-5-5Z" fill="#ed1e26"/>
+
+  <path d="M13 66l13-4h174v8H26Z" fill="#c3c8cc" stroke="#40282a" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="190" y="58" width="40" height="16" rx="8" fill="#a9502b" stroke="#40282a" stroke-width="3.5"/>
+  <path d="M201 63h20" stroke="#f9ac67" stroke-width="3" stroke-linecap="round"/>
+  <path d="M194 60v12" stroke="#40282a" stroke-width="4"/>
+  <rect x="70" y="59" width="106" height="14" rx="7" fill="#b7461a" stroke="#54271e" stroke-width="3"/>
+  <g class="turn">
+    <path d="M69 66Q69 53 82 55Q89 51 97 55Q105 51 113 55Q121 51 129 55Q137 51 145 55Q153 51 161 55Q177 52 177 66Q177 79 162 77Q154 81 146 77Q138 81 130 77Q122 81 114 77Q106 81 98 77Q90 81 82 77Q69 79 69 66Z" fill="url(#koobideh)" stroke="#54271e" stroke-width="3.5"/>
+    <use xlink:href="#rib" x="85" y="66"/><use xlink:href="#rib" x="101" y="66"/>
+    <use xlink:href="#rib" x="117" y="66"/><use xlink:href="#rib" x="133" y="66"/>
+    <use xlink:href="#rib" x="149" y="66"/><use xlink:href="#rib" x="165" y="66"/>
+  </g>
+  <circle fill="#f52c26" stroke="#572626" stroke-width="3.5" cx="51" cy="66" r="14"/>
+  <path d="M42 66q1-6 6-7" stroke="#ffb284" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M43 51q3-3 8 0l4-6 1 6 7 1-8 5Z" fill="#469147" stroke="#2b4d31" stroke-width="2" stroke-linejoin="round"/>
+</svg>

@@ -1,3 +1,4 @@
+import { currentCustomer, checkOrigin } from '../customers/routes.js';
 import { Hono } from 'hono';
 import type { AppDb } from '../../db/client.js';
 import type { Env } from '../../config/env.js';
@@ -9,6 +10,10 @@ import { createOrder, getOrder, quoteOrder } from './service.js';
 import type { AppVariables } from '../../middleware/request-id.js';
 export function orderRoutes(db: AppDb, env: Env, logger: pino.Logger) {
   const app = new Hono<{ Variables: AppVariables }>();
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'private, no-store');
+    await next();
+  });
   app.post('/quote', processRateLimit('quote', 60, 60_000), async (c) => {
     const parsed = pricingRequestSchema.safeParse(
       await c.req.json().catch(() => null),
@@ -31,7 +36,9 @@ export function orderRoutes(db: AppDb, env: Env, logger: pino.Logger) {
         'VALIDATION_ERROR',
         parsed.error.issues[0]?.message ?? 'اطلاعات سفارش معتبر نیست.',
       );
-    const order = await createOrder(db, env, parsed.data);
+    const customer = await currentCustomer(db, c);
+    if (customer || env.SMS_PROVIDER_CONFIGURED) checkOrigin(c, env);
+    const order = await createOrder(db, env, parsed.data, customer);
     logger.info(
       {
         requestId: c.get('requestId'),
@@ -48,6 +55,7 @@ export function orderRoutes(db: AppDb, env: Env, logger: pino.Logger) {
         db,
         c.req.param('publicNumber'),
         c.req.header('x-order-token'),
+        (await currentCustomer(db, c))?.id,
       ),
     ),
   );

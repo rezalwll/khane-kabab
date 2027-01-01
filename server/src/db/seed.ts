@@ -13,7 +13,12 @@ import {
   products,
   restaurantSettings,
 } from './schema.js';
-import { categorySeeds, optionSeeds, productSeeds } from './seed-data.js';
+import {
+  categorySeeds,
+  optionSeeds,
+  productSeeds,
+  drinkChoices,
+} from './seed-data.js';
 
 const env = loadEnv();
 const { db, pool } = createDatabase(env);
@@ -57,6 +62,9 @@ await db.transaction(async (tx) => {
       .set({ isActive: false })
       .where(
         inArray(optionGroups.name, [
+          'افزودنی‌های انواع چلوکباب',
+          'افزودنی‌های انواع کباب',
+          'افزودنی‌های ویژه‌ها',
           'افزودنی‌های کباب‌ها',
           'افزودنی‌های جوجه',
           'افزودنی‌های خورشت‌ها',
@@ -82,28 +90,52 @@ await db.transaction(async (tx) => {
   }
 
   const groupIds = new Map<string, string>();
-  for (const [index, [slug, name]] of categorySeeds.entries()) {
-    if (!optionSeeds[slug].length) continue;
+  const groups = [
+    ...categorySeeds
+      .filter(([slug]) => optionSeeds[slug].length)
+      .map(([slug, name]) => ({
+        key: slug,
+        name: 'افزودنی‌های ' + name,
+        required: false,
+        items: optionSeeds[slug].map(([, label, price]) => ({ label, price })),
+      })),
+    ...Object.entries(drinkChoices).map(([slug, [name, choices]]) => ({
+      key: slug,
+      name,
+      required: true,
+      items: choices.map((label) => ({ label, price: 0 })),
+    })),
+  ];
+  for (const [index, { key, name, required, items }] of groups.entries()) {
+    const rules = {
+      selectionType: required ? ('single' as const) : ('multiple' as const),
+      minSelect: required ? 1 : 0,
+      maxSelect: required ? 1 : null,
+      isRequired: required,
+    };
     const [group] = await tx
       .insert(optionGroups)
       .values({
-        name: `افزودنی‌های ${name}`,
-        selectionType: 'multiple',
-        minSelect: 0,
-        maxSelect: null,
-        isRequired: false,
+        name,
+        ...rules,
         sortOrder: index,
       })
       .onConflictDoUpdate({
         target: optionGroups.name,
-        set: { isActive: true, sortOrder: index, updatedAt: new Date() },
+        set: {
+          ...rules,
+          isActive: true,
+          sortOrder: index,
+          updatedAt: new Date(),
+        },
       })
       .returning({ id: optionGroups.id });
-    if (!group) throw new Error(`Unable to seed option group ${slug}`);
-    groupIds.set(slug, group.id);
-    const seeds = optionSeeds[slug];
-    for (const [optionIndex, option] of seeds.entries()) {
-      const [, optionName, priceDeltaToman] = option;
+    if (!group) throw new Error('Unable to seed option group ' + key);
+    groupIds.set(key, group.id);
+    for (const [
+      optionIndex,
+      { label: optionName, price: priceDeltaToman },
+    ] of items.entries()) {
       await tx
         .insert(options)
         .values({
@@ -124,6 +156,19 @@ await db.transaction(async (tx) => {
     }
   }
 
+  // Retire specific former seed images only, leaving merchant uploads alone.
+  const replacedImages: Record<string, string[]> = {
+    'chelo-kabab-koobideh': ['home/chelo-kabab-koobideh', 'tehran/koobideh'],
+    'chelo-koobideh-single': ['menu/single'],
+    'chelo-chef': ['menu/single'],
+    'chelo-negin': ['menu/negin'],
+    'chelo-juje-torsh': ['menu/chicken-torsh'],
+    'zereshk-morgh': ['home/zereshk-morgh'],
+    gheymeh: ['menu/gheymeh'],
+    doogh: ['menu/doogh'],
+    koobideh: ['home/fire'],
+    saffron: ['tehran/chicken'],
+  };
   for (const [index, seed] of productSeeds.entries()) {
     const categoryId = categoryIds.get(seed.category);
     if (!categoryId) throw new Error(`Missing category ${seed.category}`);
@@ -158,23 +203,23 @@ await db.transaction(async (tx) => {
       .returning({ id: products.id });
     if (!product) throw new Error(`Unable to seed product ${seed.slug}`);
     if (env.ALLOW_SEED_OVERWRITE) {
-      await tx.delete(productImages).where(
-        and(
-          eq(productImages.productId, product.id),
-          inArray(
-            productImages.url,
-            [
-              'kebab',
-              'chicken',
-              'rice',
-              'stew',
-              'salad',
-              'drink',
-              'yogurt',
-            ].map((name) => '/images/foods/' + name + '.jpg'),
+      await tx
+        .delete(productImages)
+        .where(
+          and(
+            eq(productImages.productId, product.id),
+            inArray(
+              productImages.url,
+              ['kebab', 'chicken', 'rice', 'stew', 'salad', 'drink', 'yogurt']
+                .map((name) => '/images/foods/' + name + '.jpg')
+                .concat(
+                  (replacedImages[seed.slug] ?? []).map(
+                    (name) => '/images/' + name + '.webp',
+                  ),
+                ),
+            ),
           ),
-        ),
-      );
+        );
     }
     for (const [imageIndex, url] of seed.gallery.entries())
       await tx
@@ -194,7 +239,8 @@ await db.transaction(async (tx) => {
             isPrimary: imageIndex === 0,
           },
         });
-    const optionGroupId = groupIds.get(seed.category);
+    const optionGroupId =
+      groupIds.get(seed.slug) ?? groupIds.get(seed.category);
     if (optionGroupId)
       await tx
         .insert(productOptionGroups)
@@ -214,7 +260,7 @@ await db.transaction(async (tx) => {
       .set({ isActive: false })
       .where(
         and(
-          inArray(categories.slug, ['chicken', 'stews', 'rice', 'salads']),
+          inArray(categories.slug, ['chicken', 'specials', 'salads']),
           sql`not exists (select 1 from products p where p.category_id = categories.id and p.is_active)`,
         ),
       );

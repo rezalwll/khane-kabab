@@ -74,13 +74,18 @@ export const quoteOrder = (
   });
 export const createOrder = (body: CreateApiOrder) =>
   apiRequest<ApiOrderSummary>('/api/v1/orders', {
+    credentials: 'include',
     method: 'POST',
     body: JSON.stringify(body),
   });
-export const getOrder = (publicNumber: string, trackingToken: string) =>
+export const getOrder = (publicNumber: string, trackingToken?: string) =>
   apiRequest<ApiOrderSummary>(
     `/api/v1/orders/${encodeURIComponent(publicNumber)}`,
-    { headers: { 'X-Order-Token': trackingToken } },
+    {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: trackingToken ? { 'X-Order-Token': trackingToken } : undefined,
+    },
   );
 export const startPayment = (publicNumber: string, trackingToken: string) =>
   apiRequest<{ redirectUrl: string }>(

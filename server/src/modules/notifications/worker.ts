@@ -2,8 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import type { AppDb } from '../../db/client.js';
 import type { Env } from '../../config/env.js';
 import { notificationOutbox, serviceHeartbeats } from '../../db/schema.js';
-import { getSmsProvider } from './service.js';
-import { renderSmsTemplate, type TemplateKey } from './templates.js';
+import { getNotificationCapability, getSmsProvider } from './service.js';
+import type { TemplateKey } from './templates.js';
 const MAX_ATTEMPTS = 5;
 export async function workNotifications(db: AppDb, env: Env, batchSize = 20) {
   await db
@@ -36,11 +36,27 @@ export async function workNotifications(db: AppDb, env: Env, batchSize = 20) {
     failed = 0;
   for (const row of claimed) {
     try {
+      // Pending retries must respect a changed manager number or a disabled channel.
+      const capability = await getNotificationCapability(db, env);
+      if (
+        !capability.effectiveEnabled ||
+        (row.template_key === 'ADMIN_NEW_ORDER' &&
+          row.recipient !== capability.settings?.adminMobile)
+      ) {
+        await db
+          .update(notificationOutbox)
+          .set({
+            status: 'skipped',
+            lastErrorCode: 'SETTINGS_CHANGED',
+            updatedAt: new Date(),
+          })
+          .where(eq(notificationOutbox.id, row.id));
+        continue;
+      }
       const result = await provider.send({
         mobile: row.recipient,
-        message: renderSmsTemplate(row.template_key, {
-          publicNumber: row.payload.publicNumber ?? '',
-        }),
+        template: row.template_key,
+        value: row.payload.publicNumber ?? '',
         idempotencyKey: row.id,
       });
       await db

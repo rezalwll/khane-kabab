@@ -55,7 +55,8 @@ export function CartDrawer() {
         <button
           type="button"
           className="drawer-backdrop"
-          aria-label="بستن سبد"
+          tabIndex={-1}
+          aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
         />
       )}
@@ -80,6 +81,7 @@ export function CartDrawer() {
           </div>
           <button
             ref={closeRef}
+            className="icon-control"
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="بستن سبد"
@@ -91,7 +93,7 @@ export function CartDrawer() {
           <div className="empty-cart">
             <ShoppingBag />
             <h2>سبد خرید شما هنوز خالی است</h2>
-            <p>یک غذای خوش‌طعم انتخاب کنید.</p>
+            <p>یک غذای خوش‌طعم انتخاب کنید</p>
             <Link
               href="/menu"
               onClick={() => setDrawerOpen(false)}

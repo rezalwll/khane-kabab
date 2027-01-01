@@ -1,0 +1,111 @@
+.kabab-loader {
+  display: flex;
+  min-height: 224px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 20px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.kabab-loader > img {
+  display: block;
+  height: auto;
+  width: min(160px, 100%);
+}
+.kabab-loader--page {
+  min-height: 54vh;
+  min-height: 54svh;
+  font-size: clamp(16px, 1.5vw, 19px);
+}
+.kabab-loader--page > img {
+  width: min(210px, 65vw);
+}
+.kabab-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-inline-start: 5px;
+  vertical-align: baseline;
+}
+.kabab-dots > i {
+  height: 4px;
+  width: 4px;
+  background: var(--red);
+  border-radius: 50%;
+}
+.kabab-loader--inline {
+  display: inline-flex;
+  vertical-align: middle;
+  flex-direction: row;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  gap: 5px;
+}
+.kabab-loader--inline .kabab-ember {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  transform-origin: center bottom;
+}
+.order-summary > .kabab-loader--inline {
+  margin-block: 12px;
+  color: var(--text);
+  font-size: 14px;
+}
+.order-summary .kabab-ember {
+  color: var(--red);
+}
+button .kabab-ember {
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kabab-loader:not(.kabab-loader--inline) {
+    animation: kabab-reveal 160ms ease-out 120ms backwards;
+  }
+  .kabab-dots > i {
+    animation: kabab-coals 1.25s ease-in-out infinite;
+  }
+  .kabab-dots > i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .kabab-dots > i:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  .kabab-ember {
+    animation: kabab-flicker 0.62s ease-in-out infinite alternate;
+  }
+}
+@keyframes kabab-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes kabab-coals {
+  0%,
+  65%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+  32% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+@keyframes kabab-flicker {
+  from {
+    transform: scale(0.94, 0.83) rotate(-5deg);
+  }
+  to {
+    transform: scale(1, 1.05) rotate(4deg);
+  }
+}

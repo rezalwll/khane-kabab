@@ -15,7 +15,7 @@ export function OfferBanner() {
       <div className="offer-copy">
         <span>برای یک وعده دونفره</span>
         <h2>انتخاب کباب و مخلفات</h2>
-        <p>کباب، سالاد و نوشیدنی دلخواهتان را از منوی امروز کنار هم بچینید.</p>
+        <p>کباب، سالاد و نوشیدنی دلخواهتان را از منوی امروز کنار هم بچینید</p>
         <Link href="/menu" className="primary-button">
           انتخاب از منو <ArrowLeft />
         </Link>

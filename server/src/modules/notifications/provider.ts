@@ -4,7 +4,8 @@ export interface SmsProvider {
   isConfigured(): boolean;
   send(input: {
     mobile: string;
-    message: string;
+    template: import('./templates.js').TemplateKey | 'OTP_LOGIN';
+    value: string;
     idempotencyKey: string;
   }): Promise<{ providerMessageId?: string }>;
 }

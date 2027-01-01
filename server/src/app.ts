@@ -5,6 +5,9 @@ import { bodyLimit } from 'hono/body-limit';
 import type pino from 'pino';
 import type { AppDb } from './db/client.js';
 import type { Env } from './config/env.js';
+import { readPhoto, uploadPhoto } from './modules/admin/photos.js';
+import { requirePermission } from './modules/admin/middleware.js';
+import { customerRoutes } from './modules/customers/routes.js';
 import { couponRoutes } from './modules/coupons/routes.js';
 import { healthRoutes, readinessRoutes } from './modules/health/routes.js';
 import { menuRoutes } from './modules/menu/routes.js';
@@ -47,13 +50,16 @@ export function createApp({
   app.use('/api/*', async (c, next) => {
     if (!['POST', 'PUT', 'PATCH'].includes(c.req.method)) return next();
     return bodyLimit({
-      maxSize: 256 * 1024,
+      maxSize:
+        c.req.path === '/api/v1/admin/products/photo'
+          ? 8 * 1024 * 1024
+          : 256 * 1024,
       onError: (context) =>
         context.json(
           {
             error: {
               code: 'BODY_TOO_LARGE',
-              message: 'حجم درخواست بیش از حد مجاز است.',
+              message: 'حجم درخواست بیش از حد مجاز است',
               requestId: context.get('requestId'),
             },
           },
@@ -79,6 +85,7 @@ export function createApp({
     return cors({
       origin: (origin) =>
         env.corsOrigins.includes(origin) ? origin : undefined,
+      credentials: true,
       allowHeaders: ['Content-Type', 'X-Order-Token', 'X-Request-Id'],
       allowMethods: ['GET', 'POST', 'OPTIONS'],
       exposeHeaders: ['X-Request-Id'],
@@ -99,9 +106,11 @@ export function createApp({
     await next();
     c.header('Cache-Control', 'no-store');
   });
+  app.get('/api/v1/photos/:id', readPhoto(db));
   app.route('/api/v1/menu', menuRoutes(db));
   app.route('/api/v1/products', productRoutes(db));
   app.route('/api/v1/coupons', couponRoutes(db));
+  app.route('/api/v1/customer', customerRoutes(db, env));
   app.route('/api/v1/orders', orderRoutes(db, env, logger));
   app.route('/api/v1/payments', paymentRoutes(db, env, logger));
   app.route('/api/v1/restaurant', restaurantRoutes(db, env));
@@ -121,6 +130,11 @@ export function createApp({
   app.use('/api/v1/admin/products/*', requireAdmin(db));
   app.use('/api/v1/admin/option-groups/*', requireAdmin(db));
   app.use('/api/v1/admin/options/*', requireAdmin(db));
+  app.post(
+    '/api/v1/admin/products/photo',
+    requirePermission('menu:write'),
+    uploadPhoto(db),
+  );
   app.route('/api/v1/admin', adminCatalogRoutes(db));
   app.use('/api/v1/admin/settings/*', requireAdmin(db));
   app.route('/api/v1/admin/settings', adminSettingsRoutes(db));
@@ -131,7 +145,7 @@ export function createApp({
       {
         error: {
           code: 'NOT_FOUND',
-          message: 'مسیر درخواستی پیدا نشد.',
+          message: 'مسیر درخواستی پیدا نشد',
           requestId: c.get('requestId'),
         },
       },

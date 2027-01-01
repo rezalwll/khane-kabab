@@ -52,6 +52,13 @@ export const adminApi = {
       `/orders/${id}/status`,
       json('PATCH', { status, expectedStatus }),
     ),
+  recentOrders: () => request<{ ids: string[] }>('/orders/recent'),
+  uploadPhoto: (file: File) =>
+    request<{ url: string }>('/products/photo', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    }),
   menu: <T = unknown>() => request<T>('/menu'),
   createCategory: <T = unknown>(value: unknown) =>
     request<T>('/categories', json('POST', value)),

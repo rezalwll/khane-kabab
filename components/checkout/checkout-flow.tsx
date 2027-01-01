@@ -1,4 +1,10 @@
 'use client';
+import {
+  CustomerLogin,
+  useCustomer,
+} from '@/components/account/customer-login';
+import { DirectionsLink } from '@/components/shared/directions-link';
+import { KababLoader } from '@/components/shared/kabab-loader';
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -12,6 +18,7 @@ import {
   ShoppingBag,
   Store,
 } from 'lucide-react';
+import { restaurant as branch } from '@/data/restaurant';
 import { formatPrice } from '@/lib/format-price';
 import { useOrderQuote } from '@/components/cart/use-order-quote';
 import { createOrder, quoteOrder, startPayment } from '@/lib/api/orders';
@@ -37,8 +44,11 @@ export function CheckoutFlow() {
   const [settingsReload, setSettingsReload] = useState(0);
   const [deliveryMethod, setDeliveryMethod] =
     useState<DeliveryMethod>('delivery');
-  const [customerName, setCustomerName] = useState('');
-  const [mobile, setMobile] = useState('');
+  const [nameInput, setCustomerName] = useState<string>();
+  const { session, setSession, failed, retry } = useCustomer();
+  const [guestMobile, setMobile] = useState('');
+  const mobile = session?.customer?.mobile ?? guestMobile;
+  const customerName = nameInput ?? session?.customer?.name ?? '';
   const [address, setAddress] = useState('');
   const [plaque, setPlaque] = useState('');
   const [unit, setUnit] = useState('');
@@ -52,6 +62,7 @@ export function CheckoutFlow() {
   const clientOrderId = useRef<string>(crypto.randomUUID());
   const items = useCart((state) => state.items);
   const clearCart = useCart((state) => state.clearCart);
+  const hydrated = useOrderStore((state) => state.hydrated);
   const couponCode = useOrderStore((state) => state.couponCode);
   const clearCoupon = useOrderStore((state) => state.clearCoupon);
   const addGuestOrder = useGuestOrders((state) => state.addOrder);
@@ -70,7 +81,7 @@ export function CheckoutFlow() {
           setDeliveryMethod('pickup');
       })
       .catch(
-        () => active && setSubmitError('ارتباط با سامانه سفارش برقرار نیست.'),
+        () => active && setSubmitError('ارتباط با سامانه سفارش برقرار نیست'),
       )
       .finally(() => active && setLoadingSettings(false));
     return () => {
@@ -80,11 +91,11 @@ export function CheckoutFlow() {
   const validateDetails = () => {
     const nextErrors: Errors = {};
     if (!customerName.trim())
-      nextErrors.name = 'نام و نام خانوادگی را وارد کنید.';
+      nextErrors.name = 'نام و نام خانوادگی را وارد کنید';
     if (!/^09\d{9}$/.test(normalizeDigits(mobile).replace(/\s/g, '')))
-      nextErrors.mobile = 'شماره موبایل را به شکل 09xxxxxxxxx وارد کنید.';
+      nextErrors.mobile = 'شماره موبایل را به شکل 09xxxxxxxxx وارد کنید';
     if (deliveryMethod === 'delivery' && !address.trim())
-      nextErrors.address = 'نشانی تحویل را وارد کنید.';
+      nextErrors.address = 'نشانی تحویل را وارد کنید';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -98,7 +109,7 @@ export function CheckoutFlow() {
       return;
     }
     if (!quote) {
-      setSubmitError(quoteError || 'قیمت نهایی هنوز آماده نیست.');
+      setSubmitError(quoteError || 'قیمت نهایی هنوز آماده نیست');
       return;
     }
     setSubmitting(true);
@@ -108,7 +119,7 @@ export function CheckoutFlow() {
       if (finalQuote.totalToman !== quote.totalToman) {
         setQuote(finalQuote);
         setSubmitError(
-          'مبلغ سفارش تغییر کرده است. لطفاً مبلغ جدید را بررسی کنید و دوباره تأیید کنید.',
+          'مبلغ سفارش تغییر کرده است، لطفاً مبلغ جدید را بررسی کنید و دوباره تأیید کنید',
         );
         return;
       }
@@ -135,12 +146,13 @@ export function CheckoutFlow() {
             }
           : {}),
       });
-      if (!order.trackingToken) throw new Error('کد پیگیری سفارش دریافت نشد.');
-      addGuestOrder({
-        publicNumber: order.publicNumber,
-        trackingToken: order.trackingToken,
-        createdAt: order.createdAt,
-      });
+      if (!order.trackingToken) throw new Error('کد پیگیری سفارش دریافت نشد');
+      if (!session?.customer)
+        addGuestOrder({
+          publicNumber: order.publicNumber,
+          trackingToken: order.trackingToken,
+          createdAt: order.createdAt,
+        });
       if (paymentMethod === 'online') {
         const payment = await startPayment(
           order.publicNumber,
@@ -157,39 +169,44 @@ export function CheckoutFlow() {
         `/order/success?order=${encodeURIComponent(order.publicNumber)}`,
       );
     } catch (reason) {
+      if (
+        reason instanceof ApiClientError &&
+        ['LOGIN_REQUIRED', 'MOBILE_MISMATCH'].includes(reason.code)
+      ) {
+        retry();
+        setStep(1);
+        return;
+      }
       setSubmitError(
         reason instanceof ApiClientError &&
           ['NETWORK_ERROR', 'TIMEOUT'].includes(reason.code)
-          ? 'ارتباط با سامانه سفارش برقرار نیست.'
+          ? 'ارتباط با سامانه سفارش برقرار نیست'
           : reason instanceof Error
             ? reason.message
-            : 'ثبت سفارش ناموفق بود. دوباره تلاش کنید.',
+            : 'ثبت سفارش ناموفق بود، دوباره تلاش کنید',
       );
     } finally {
       setSubmitting(false);
     }
   };
+  if (!hydrated) return <KababLoader label="در حال دریافت سبد خرید" />;
   if (!items.length)
     return (
       <div className="empty-cart checkout-empty">
         <ShoppingBag />
         <h2>برای ثبت سفارش، سبد خریدتان خالی است</h2>
-        <p>ابتدا غذای دلخواه را از منو انتخاب کنید.</p>
+        <p>ابتدا غذای دلخواه را از منو انتخاب کنید</p>
         <Link href="/menu" className="primary-button">
           مشاهده منو
         </Link>
       </div>
     );
   if (loadingSettings)
-    return (
-      <div className="empty-cart checkout-empty">
-        <h2>در حال آماده‌سازی ثبت سفارش…</h2>
-      </div>
-    );
+    return <KababLoader label="در حال آماده‌سازی ثبت سفارش" />;
   if (!restaurant)
     return (
       <div className="empty-cart checkout-empty">
-        <h2>ارتباط با سامانه سفارش برقرار نیست.</h2>
+        <h2>ارتباط با سامانه سفارش برقرار نیست</h2>
         <button
           type="button"
           className="primary-button"
@@ -207,8 +224,26 @@ export function CheckoutFlow() {
     return (
       <div className="empty-cart checkout-empty">
         <h2>ثبت سفارش فعلاً متوقف است</h2>
-        <p>{submitError || 'لطفاً بعداً دوباره تلاش کنید.'}</p>
+        <p>{submitError || 'لطفاً بعداً دوباره تلاش کنید'}</p>
       </div>
+    );
+  if (failed)
+    return (
+      <section className="checkout-empty">
+        <p>بررسی حساب انجام نشد</p>
+        <button type="button" className="primary-button" onClick={retry}>
+          تلاش دوباره
+        </button>
+      </section>
+    );
+  if (!session) return <KababLoader label="در حال بررسی حساب" />;
+  if (session.loginEnabled && !session.customer)
+    return (
+      <section className="checkout-empty">
+        <CustomerLogin
+          onSuccess={(customer) => setSession({ ...session, customer })}
+        />
+      </section>
     );
   return (
     <div className="checkout-grid">
@@ -281,10 +316,13 @@ export function CheckoutFlow() {
                   <input
                     dir="ltr"
                     inputMode="tel"
+                    readOnly={!!session.customer}
+                    autoComplete="tel"
                     value={mobile}
                     onChange={(event) => setMobile(event.target.value)}
                     placeholder="09123456789"
                   />
+                  {session.customer && <small>شماره تأییدشده حساب شما</small>}
                   {errors.mobile && (
                     <small className="field-error">{errors.mobile}</small>
                   )}
@@ -330,6 +368,8 @@ export function CheckoutFlow() {
                       <strong>
                         دریافت حضوری از {restaurant.restaurantName}
                       </strong>
+                      <p>{branch.address}</p>
+                      <DirectionsLink />
                     </div>
                   </div>
                 )}
@@ -427,7 +467,11 @@ export function CheckoutFlow() {
                 disabled={submitting || !quote}
                 className="primary-button"
               >
-                {submitting ? 'در حال ثبت…' : 'ثبت نهایی سفارش'}
+                {submitting ? (
+                  <KababLoader variant="inline" label="در حال ثبت سفارش" />
+                ) : (
+                  'ثبت نهایی سفارش'
+                )}
               </button>
             )}
           </div>
@@ -449,6 +493,13 @@ export function CheckoutFlow() {
               </div>
               <span>
                 {item.titleSnapshotForUI}
+                {item.selectedOptions.length > 0 && (
+                  <small>
+                    {item.selectedOptions
+                      .map((option) => option.title)
+                      .join('، ')}
+                  </small>
+                )}
                 <small>{item.quantity.toLocaleString('fa-IR')} عدد</small>
               </span>
               <strong>
@@ -484,11 +535,12 @@ export function CheckoutFlow() {
               <strong>{formatPrice(quote.totalToman)}</strong>
             </div>
           </>
-        ) : (
-          <p className="field-error">
-            {quoteError || 'در حال محاسبه قیمت نهایی…'}{' '}
-            {quoteError && <Link href="/cart">بازبینی سبد خرید</Link>}
+        ) : quoteError ? (
+          <p className="field-error" role="alert">
+            {quoteError} <Link href="/cart">بازبینی سبد خرید</Link>
           </p>
+        ) : (
+          <KababLoader variant="inline" label="در حال محاسبه مبلغ نهایی" />
         )}
       </aside>
     </div>

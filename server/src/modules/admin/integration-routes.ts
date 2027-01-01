@@ -8,6 +8,7 @@ import {
   notificationSettings,
   paymentSettings,
 } from '../../db/schema.js';
+import { normalizeIranianMobile } from '../../lib/phone.js';
 import { ApiError } from '../../lib/errors.js';
 import type { AppVariables } from '../../middleware/request-id.js';
 import { getNotificationCapability } from '../notifications/service.js';
@@ -18,6 +19,15 @@ import type { AdminVariables } from './types.js';
 const integrationInput = z.object({
   onlinePaymentEnabled: z.boolean().optional(),
   smsEnabled: z.boolean().optional(),
+  adminMobile: z
+    .string()
+    .trim()
+    .max(24)
+    .transform((v) =>
+      v ? normalizeIranianMobile(v).replace(/^\+98/, '0') : null,
+    )
+    .nullable()
+    .optional(),
   notifyOrderSubmitted: z.boolean().optional(),
   notifyOrderConfirmed: z.boolean().optional(),
   notifyOrderReady: z.boolean().optional(),
@@ -93,7 +103,10 @@ export function adminIntegrationRoutes(db: AppDb, env: Env) {
         entityType: 'integration_settings',
         entityId: 'singleton',
         requestId: c.get('requestId'),
-        metadata: parsed.data,
+        metadata: {
+          ...parsed.data,
+          adminMobile: parsed.data.adminMobile ? 'configured' : undefined,
+        },
       });
     });
     return c.json({

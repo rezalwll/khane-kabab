@@ -1,13 +1,9 @@
 'use client';
+import { displayText } from '@/lib/display-text';
+import { KababLoader } from '@/components/shared/kabab-loader';
+import { AdminDialog } from '@/components/admin/admin-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Bell,
-  BellOff,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-  X,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react';
 import { adminApi, type OrderStatus } from '@/lib/api/admin';
 import { formatPrice } from '@/lib/format-price';
 type Row = {
@@ -89,100 +85,94 @@ export default function OrdersPage() {
   const [pages, setPages] = useState(1);
   const [selected, setSelected] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const knownSubmitted = useRef<Set<string>>(new Set());
-  const initialized = useRef(false);
   const inFlight = useRef(false);
   const pollingFailures = useRef(0);
-  const [muted, setMuted] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      localStorage.getItem('kk-admin-order-alert-muted') === '1',
-  );
-  const load = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setLoading(true);
-    setMessage('');
-    try {
-      const r = await adminApi.orders<{
-        orders: Row[];
-        pagination: { totalPages: number };
-      }>({
-        page,
-        limit: 20,
-        status,
-        q: q || undefined,
-        fulfillmentType: fulfillment || undefined,
-      });
-      const fresh = r.orders.filter(
-        (order) =>
-          order.status === 'submitted' && !knownSubmitted.current.has(order.id),
-      );
-      setRows(r.orders);
-      for(const order of r.orders)if(order.status==='submitted')knownSubmitted.current.add(order.id);
-      if (initialized.current && fresh.length) {
-        setMessage(`${fresh.length.toLocaleString('fa-IR')} سفارش جدید رسید.`);
-        if (!muted) {
-          try {
-            const context = new AudioContext();
-            const oscillator = context.createOscillator();
-            oscillator.connect(context.destination);
-            oscillator.frequency.value = 720;
-            oscillator.start();
-            oscillator.stop(context.currentTime + 0.12);
-            oscillator.addEventListener('ended',()=>void context.close(),{once:true});
-          } catch {}
-        }
+  const load = useCallback(
+    async (background = false) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      if (!background) setLoading(true);
+      setMessage('');
+      try {
+        const r = await adminApi.orders<{
+          orders: Row[];
+          pagination: { totalPages: number };
+        }>({
+          page,
+          limit: 20,
+          status,
+          q: q || undefined,
+          fulfillmentType: fulfillment || undefined,
+        });
+        setRows(r.orders);
+        setPages(Math.max(1, r.pagination.totalPages));
+        pollingFailures.current = 0;
+      } catch {
+        pollingFailures.current++;
+        setMessage('دریافت سفارش‌ها ناموفق بود');
+      } finally {
+        setLoading(false);
+        inFlight.current = false;
       }
-      initialized.current = true;
-      setPages(Math.max(1, r.pagination.totalPages));
-      pollingFailures.current = 0;
-    } catch {
-      pollingFailures.current++;
-      setMessage('دریافت سفارش‌ها ناموفق بود.');
-    } finally {
-      setLoading(false);
-      inFlight.current = false;
-    }
-  }, [page, status, q, fulfillment, muted]);
+    },
+    [page, status, q, fulfillment],
+  );
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load]);
   useEffect(() => {
-    let timer:ReturnType<typeof setTimeout>;
-    let cancelled=false;
-    const schedule=()=>{timer=setTimeout(async()=>{if(!cancelled&&document.visibilityState==='visible')await load();if(!cancelled)schedule()},Math.min(60_000,12_000*2**Math.min(pollingFailures.current,3)))};
+    let timer: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    const schedule = () => {
+      timer = setTimeout(
+        async () => {
+          if (!cancelled && document.visibilityState === 'visible')
+            await load(true);
+          if (!cancelled) schedule();
+        },
+        Math.min(60_000, 12_000 * 2 ** Math.min(pollingFailures.current, 3)),
+      );
+    };
     schedule();
-    const visible=()=>{if(document.visibilityState==='visible')void load()};
-    document.addEventListener('visibilitychange',visible);
-    return () => {cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',visible)};
+    const visible = () => {
+      if (document.visibilityState === 'visible') void load(true);
+    };
+    window.addEventListener('kk:new-order', visible);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('kk:new-order', visible);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, [load]);
   async function open(id: string) {
-    setBusy(true);
+    setBusy(id);
     try {
       const r = await adminApi.order<{ order: Detail }>(id);
       setSelected(r.order);
     } catch {
-      setMessage('جزئیات سفارش دریافت نشد.');
+      setMessage('جزئیات سفارش دریافت نشد');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   async function transition(next: OrderStatus) {
     if (!selected) return;
     if (next === 'cancelled' && !confirm('از لغو سفارش مطمئنید؟')) return;
-    setBusy(true);
+    setBusy(next);
     try {
       await adminApi.updateOrderStatus(selected.id, next, selected.status);
-      await open(selected.id);
-      await load();
-      setMessage('وضعیت سفارش به‌روز شد.');
+      const { order } = await adminApi.order<{ order: Detail }>(selected.id);
+      setSelected((current) => (current?.id === order.id ? order : current));
+      await load(true);
+      setMessage('وضعیت سفارش به‌روز شد');
     } catch {
-      setMessage('تغییر وضعیت ممکن نشد؛ داده‌ها را تازه کنید.');
+      setMessage('تغییر وضعیت ممکن نشد؛ داده‌ها را تازه کنید');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   return (
@@ -213,21 +203,6 @@ export default function OrdersPage() {
           <RefreshCw />
           تازه‌سازی
         </button>
-        <button
-          onClick={() =>
-            setMuted((value) => {
-              const next = !value;
-              localStorage.setItem(
-                'kk-admin-order-alert-muted',
-                next ? '1' : '0',
-              );
-              return next;
-            })
-          }
-        >
-          {muted ? <BellOff /> : <Bell />}
-          {muted ? 'صدا خاموش' : 'صدا روشن'}
-        </button>
       </div>
       <div className="admin-tabs">
         {tabs.map(([label, value]) => (
@@ -253,15 +228,22 @@ export default function OrdersPage() {
           <span>وضعیت</span>
         </header>
         {loading ? (
-          <div className="admin-loading">در حال دریافت…</div>
+          <KababLoader label="در حال دریافت سفارش‌ها" />
         ) : rows.length ? (
           rows.map((o) => (
             <button
               className="order-row"
               key={o.id}
+              disabled={busy !== null}
               onClick={() => void open(o.id)}
             >
-              <b>{o.publicNumber}</b>
+              <b>
+                {busy === o.id && !selected ? (
+                  <KababLoader variant="inline" label="دریافت" />
+                ) : (
+                  o.publicNumber
+                )}
+              </b>
               <span>
                 {o.customerName}
                 <small>{o.mobile}</small>
@@ -294,14 +276,19 @@ export default function OrdersPage() {
         </footer>
       </section>
       {selected && (
-        <dialog open className="admin-overlay">
+        <AdminDialog label="جزئیات سفارش" onDismiss={() => setSelected(null)}>
           <aside className="admin-live-drawer">
             <header>
               <div>
                 <span>{selected.publicNumber}</span>
                 <h2>{selected.customerName}</h2>
               </div>
-              <button onClick={() => setSelected(null)}>
+              <button
+                className="icon-control"
+                type="button"
+                aria-label="بستن جزئیات سفارش"
+                onClick={() => setSelected(null)}
+              >
                 <X />
               </button>
             </header>
@@ -325,12 +312,15 @@ export default function OrdersPage() {
               {selected.items.map((item) => (
                 <article key={item.id}>
                   <strong>
-                    {item.quantity} × {item.productTitleSnapshot}
+                    {item.quantity} × {displayText(item.productTitleSnapshot)}
                   </strong>
                   <span>{formatPrice(item.lineTotalToman)}</span>
                   {item.options.map((o) => (
                     <small key={o.id}>
-                      {o.optionNameSnapshot} (+{formatPrice(o.priceDeltaToman)})
+                      {displayText(o.optionNameSnapshot)}{' '}
+                      {o.priceDeltaToman > 0 && (
+                        <span>(+{formatPrice(o.priceDeltaToman)})</span>
+                      )}
                     </small>
                   ))}
                   {item.note && <small>یادداشت: {item.note}</small>}
@@ -358,16 +348,20 @@ export default function OrdersPage() {
               {actions(selected).map(([next, label]) => (
                 <button
                   className={next === 'cancelled' ? 'danger' : 'admin-primary'}
-                  disabled={busy}
+                  disabled={busy !== null}
                   key={next}
                   onClick={() => void transition(next)}
                 >
-                  {label}
+                  {busy === next ? (
+                    <KababLoader variant="inline" label="ثبت" />
+                  ) : (
+                    label
+                  )}
                 </button>
               ))}
             </footer>
           </aside>
-        </dialog>
+        </AdminDialog>
       )}
     </section>
   );

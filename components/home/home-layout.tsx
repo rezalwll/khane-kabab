@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bike, MapPin, PhoneCall } from 'lucide-react';
+import { DirectionsLink } from '@/components/shared/directions-link';
+import { Bike, PhoneCall } from 'lucide-react';
 import { restaurant } from '@/data/restaurant';
 import { getRestaurant, type ApiRestaurant } from '@/lib/api/restaurant';
 export function RestaurantInfo() {
@@ -35,11 +36,7 @@ export function RestaurantInfo() {
         </strong>
         <span>تحویل سفارش</span>
       </div>
-      <div>
-        <MapPin />
-        <strong>{info?.city || restaurant.locationLabel}</strong>
-        <span>موقعیت رستوران</span>
-      </div>
+      <DirectionsLink city={info?.city || restaurant.locationLabel} />
       <a href={phoneHref}>
         <PhoneCall />
         <strong dir="ltr">

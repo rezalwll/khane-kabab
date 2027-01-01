@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { loadEnv } from '../config/env.js';
 import { createDatabase } from '../db/client.js';
 import { workNotifications } from '../modules/notifications/worker.js';

@@ -1,7 +1,12 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { KababLoader } from '@/components/shared/kabab-loader';
+import { AdminDialog } from '@/components/admin/admin-dialog';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Edit3, Plus, RefreshCw, X } from 'lucide-react';
 import { adminApi } from '@/lib/api/admin';
+import { safeImageUrl } from '@/lib/menu-adapter';
+import { displayText, productCopy } from '@/lib/display-text';
+import { PhotoEditor } from '@/components/admin/photo-editor';
 import { formatPrice } from '@/lib/format-price';
 type Category = {
   id: string;
@@ -75,6 +80,107 @@ const blankProduct = {
     isPrimary: boolean;
   }[],
 };
+function DailyPrice({
+  item,
+  onSaved,
+}: {
+  item: Product;
+  onSaved: (price: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const price = Number(draft);
+  const input = useRef<HTMLInputElement>(null);
+  const editing = draft !== null;
+  useEffect(() => {
+    if (editing) input.current?.focus();
+  }, [editing]);
+  async function save(event: React.SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    if (!Number.isSafeInteger(price) || price < 1 || price > 1_000_000_000) {
+      setError('قیمت را به تومان وارد کنید');
+      return;
+    }
+    if (price === item.priceToman) {
+      setDraft(null);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const result = await adminApi.updateProduct<{ product: Product }>(
+        item.id,
+        { priceToman: price },
+      );
+      onSaved(result.product.priceToman);
+      setDraft(null);
+    } catch {
+      setError('قیمت ذخیره نشد، دوباره تلاش کنید');
+    } finally {
+      setSaving(false);
+    }
+  }
+  if (draft === null)
+    return (
+      <button
+        type="button"
+        className="daily-price"
+        aria-label={
+          'ویرایش قیمت ' + item.title + '، ' + formatPrice(item.priceToman)
+        }
+        onClick={() => {
+          setDraft(String(item.priceToman));
+          setError('');
+        }}
+      >
+        {formatPrice(item.priceToman)}
+        <Edit3 size={14} />
+      </button>
+    );
+  return (
+    <form className="daily-price-form" onSubmit={save}>
+      <label>
+        <input
+          aria-label={'قیمت ' + item.title + ' به تومان'}
+          inputMode="numeric"
+          ref={input}
+          dir="ltr"
+          value={draft}
+          disabled={saving}
+          onFocus={(event) => event.currentTarget.select()}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !saving) setDraft(null);
+          }}
+          onChange={(event) => {
+            const next = event.target.value
+              .replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) % 16))
+              .replace(/[,٬\s]/g, '');
+            if (/^\d{0,10}$/.test(next)) {
+              setDraft(next);
+              setError('');
+            }
+          }}
+        />
+        تومان
+      </label>
+      <button type="submit" disabled={saving}>
+        {saving ? <KababLoader variant="inline" label="ذخیره" /> : 'ذخیره'}
+      </button>
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => setDraft(null)}
+        aria-label="لغو تغییر قیمت"
+      >
+        <X size={16} />
+      </button>
+      {error && <small role="alert">{error}</small>}
+    </form>
+  );
+}
+
 export default function AdminMenu() {
   const [data, setData] = useState<Menu | null>(null);
   const [tab, setTab] = useState<'products' | 'categories' | 'groups'>(
@@ -82,6 +188,9 @@ export default function AdminMenu() {
   );
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [editor, setEditor] = useState<MenuEditor | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -93,7 +202,7 @@ export default function AdminMenu() {
     try {
       setData((await adminApi.menu()) as Menu);
     } catch {
-      setMessage('داده‌های منو دریافت نشد.');
+      setMessage('داده‌های منو دریافت نشد');
     } finally {
       setLoading(false);
     }
@@ -105,30 +214,46 @@ export default function AdminMenu() {
     () =>
       data?.products.filter(
         (p) =>
-          (!search || p.title.includes(search)) &&
-          (!categoryFilter || p.categoryId === categoryFilter),
+          (!search || displayText(p.title).includes(displayText(search))) &&
+          (!categoryFilter ||
+            (categoryFilter === 'popular'
+              ? p.isFeatured
+              : p.categoryId === categoryFilter)),
       ) ?? [],
     [data, search, categoryFilter],
   );
   async function toggle(p: Product) {
     if (!p.priceToman && !p.isAvailable) {
-      setMessage('ابتدا قیمت غذا را در ویرایش وارد کنید.');
+      setMessage('ابتدا قیمت غذا را در ویرایش وارد کنید');
       return;
     }
     try {
       await adminApi.toggleAvailability(p.id, !p.isAvailable);
       await load();
     } catch {
-      setMessage('تغییر موجودی ممکن نشد.');
+      setMessage('تغییر موجودی ممکن نشد');
     }
   }
   async function saveProduct(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!product) return;
+    if (!product || savingProduct || uploading) return;
     setProductError('');
     const { id, optionGroupIds, images, ...details } = product;
+    // Omit unchanged copy so editing a price or photo preserves the stored text.
+    const original = data?.products.find((item) => item.id === id);
+    const initial = original && productCopy(original);
     const payload = {
       ...details,
+      title: details.title === initial?.title ? undefined : details.title,
+      shortDescription:
+        details.shortDescription === initial?.shortDescription
+          ? undefined
+          : details.shortDescription,
+      description:
+        details.description === initial?.description
+          ? undefined
+          : details.description,
+      slug: details.slug.trim() || 'food-' + crypto.randomUUID().slice(0, 8),
       images: images
         .filter((image) => image.url.trim())
         .map((image, index) => ({
@@ -143,16 +268,17 @@ export default function AdminMenu() {
       payload.images.length > 12 ||
       payload.images.some((image) => image.url.length > 1000)
     ) {
-      setProductError('حداکثر ۱۲ تصویر با آدرس‌های حداکثر ۱۰۰۰ حرفی مجاز است.');
+      setProductError('حداکثر ۱۲ تصویر با آدرس‌های حداکثر ۱۰۰۰ حرفی مجاز است');
       return;
     }
     if (
       new Set(payload.images.map((image) => image.url)).size !==
       payload.images.length
     ) {
-      setProductError('آدرس‌های تکراری تصویر را حذف کنید.');
+      setProductError('آدرس‌های تکراری تصویر را حذف کنید');
       return;
     }
+    setSavingProduct(true);
     try {
       const result = id
         ? await adminApi.updateProduct<{ product: Product }>(id, payload)
@@ -160,95 +286,34 @@ export default function AdminMenu() {
       const productId = id ?? result.product.id;
       await adminApi.assignOptionGroups(productId, optionGroupIds);
       setProduct(null);
-      setMessage('محصول ذخیره شد.');
+      setMessage('محصول ذخیره شد');
       await load();
     } catch {
       setProductError(
-        'ذخیره محصول ممکن نشد. اطلاعات محصول و آدرس تصاویر را بررسی کنید.',
+        'ذخیره محصول ممکن نشد، اطلاعات محصول و آدرس تصاویر را بررسی کنید',
       );
+    } finally {
+      setSavingProduct(false);
     }
   }
-  async function categoryAction(existing?: Category) {
-    const name = prompt('نام دسته', existing?.name ?? '');
-    if (!name) return;
-    const slug = prompt('اسلاگ انگلیسی', existing?.slug ?? '');
-    if (!slug) return;
-    const rawSort = prompt('ترتیب نمایش', String(existing?.sortOrder ?? 0));
-    if (rawSort === null) return;
-    try {
-      const payload = {
-        name,
-        slug,
-        description: existing?.description ?? null,
-        sortOrder: Number(rawSort),
-        isActive: existing?.isActive ?? true,
-      };
-      if (existing) await adminApi.updateCategory(existing.id, payload);
-      else await adminApi.createCategory(payload);
-      await load();
-    } catch {
-      setMessage('ذخیره دسته ممکن نشد.');
-    }
-  }
-  async function groupAction(existing?: Group) {
-    const name = prompt('نام گروه', existing?.name ?? '');
-    if (!name) return;
-    const selectionType = confirm('گروه تک‌انتخابی است؟')
-      ? 'single'
-      : 'multiple';
-    const isRequired = confirm('انتخاب از این گروه اجباری است؟');
-    const minSelect = Number(
-      prompt('حداقل انتخاب', String(existing?.minSelect ?? 0)) ?? 0,
-    );
-    const maxRaw = prompt(
-      'حداکثر انتخاب (خالی = بدون محدودیت)',
-      existing?.maxSelect == null ? '' : String(existing.maxSelect),
-    );
-    try {
-      const payload = {
-        name,
-        selectionType,
-        isRequired,
-        minSelect,
-        maxSelect: maxRaw ? Number(maxRaw) : null,
-        sortOrder: existing?.sortOrder ?? 0,
-        isActive: existing?.isActive ?? true,
-      };
-      if (existing) await adminApi.updateOptionGroup(existing.id, payload);
-      else await adminApi.createOptionGroup(payload);
-      await load();
-    } catch {
-      setMessage('ذخیره گروه ممکن نشد.');
-    }
-  }
-  async function optionAction(group: Group, existing?: Option) {
-    const name = prompt('نام افزودنی', existing?.name ?? '');
-    if (!name) return;
-    const raw = prompt(
-      'مابه‌التفاوت قیمت تومان',
-      String(existing?.priceDeltaToman ?? 0),
-    );
-    if (raw === null) return;
-    try {
-      const payload = {
-        name,
-        priceDeltaToman: Number(raw),
-        sortOrder: existing?.sortOrder ?? 0,
-        isActive: existing ? confirm('این افزودنی فعال باشد؟') : true,
-      };
-      if (existing) await adminApi.updateOption(existing.id, payload);
-      else await adminApi.createOption(group.id, payload);
-      await load();
-    } catch {
-      setMessage('ذخیره افزودنی ممکن نشد.');
-    }
-  }
+
   return (
     <section className="admin-page">
+      {editor && (
+        <CatalogEditor
+          item={editor}
+          close={() => setEditor(null)}
+          saved={() => {
+            setEditor(null);
+            setMessage('تغییرات منو ذخیره شد');
+            void load();
+          }}
+        />
+      )}
       <div className="admin-title">
         <span>کاتالوگ زنده</span>
         <h1>مدیریت منو</h1>
-        <p>دسته‌ها، غذاها و افزودنی‌ها بدون حذف داده</p>
+        <p>برای تغییر قیمت روز، روی مبلغ هر محصول بزنید</p>
       </div>
       <div className="admin-tabs">
         <button
@@ -272,7 +337,7 @@ export default function AdminMenu() {
       </div>
       {message && <div className="admin-notice">{message}</div>}
       {loading ? (
-        <div className="admin-loading">در حال دریافت…</div>
+        <KababLoader label="در حال دریافت منو" />
       ) : (
         data &&
         tab === 'products' && (
@@ -288,11 +353,14 @@ export default function AdminMenu() {
                 onChange={(e) => setCategoryFilter(e.target.value)}
               >
                 <option value="">همه دسته‌ها</option>
-                {data.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                <option value="popular">پرطرفدارها</option>
+                {data.categories
+                  .filter((c) => c.isActive)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {displayText(c.name)}
+                    </option>
+                  ))}
               </select>
               <button onClick={() => void load()}>
                 <RefreshCw />
@@ -316,27 +384,45 @@ export default function AdminMenu() {
                 <article key={p.id} className="admin-dish">
                   <img
                     loading="lazy"
-                    src={
+                    src={safeImageUrl(
                       p.images.find((image) => image.isPrimary)?.url ||
-                      p.images[0]?.url ||
-                      '/brand/tehran.png'
-                    }
+                        p.images[0]?.url,
+                    )}
                     alt=""
                     width="58"
                     height="58"
                   />
                   <div>
-                    <strong>{p.title}</strong>
+                    <strong>{displayText(p.title)}</strong>
                     <small>
-                      {data.categories.find((c) => c.id === p.categoryId)?.name}{' '}
+                      {displayText(
+                        data.categories.find((c) => c.id === p.categoryId)
+                          ?.name ?? '',
+                      )}{' '}
                       · {p.isActive ? 'فعال' : 'غیرفعال'}
                     </small>
                   </div>
-                  <b>
-                    {p.priceToman || p.isAvailable
-                      ? formatPrice(p.priceToman)
-                      : 'استعلام تلفنی'}
-                  </b>
+                  <DailyPrice
+                    item={p}
+                    onSaved={(priceToman) => {
+                      setData(
+                        (current) =>
+                          current && {
+                            ...current,
+                            products: current.products.map((item) =>
+                              item.id === p.id ? { ...item, priceToman } : item,
+                            ),
+                          },
+                      );
+                      setMessage(
+                        'قیمت ' +
+                          displayText(p.title) +
+                          ' به ' +
+                          formatPrice(priceToman) +
+                          ' تغییر کرد',
+                      );
+                    }}
+                  />
                   <label>
                     <input
                       type="checkbox"
@@ -349,6 +435,7 @@ export default function AdminMenu() {
                     onClick={() =>
                       setProduct({
                         ...p,
+                        ...productCopy(p),
                         optionGroupIds: p.optionGroupIds ?? [],
                       })
                     }
@@ -368,7 +455,7 @@ export default function AdminMenu() {
             <h2>دسته‌ها</h2>
             <button
               className="admin-primary"
-              onClick={() => void categoryAction()}
+              onClick={() => setEditor({ kind: 'category' })}
             >
               <Plus />
               دسته
@@ -378,7 +465,7 @@ export default function AdminMenu() {
             {data.categories.map((c) => (
               <article key={c.id}>
                 <div>
-                  <strong>{c.name}</strong>
+                  <strong>{displayText(c.name)}</strong>
                   <small>
                     {c.slug} · ترتیب {c.sortOrder}
                   </small>
@@ -397,7 +484,7 @@ export default function AdminMenu() {
                   />
                   فعال
                 </label>
-                <button onClick={() => void categoryAction(c)}>
+                <button onClick={() => setEditor({ kind: 'category', row: c })}>
                   <Edit3 />
                   ویرایش
                 </button>
@@ -412,7 +499,7 @@ export default function AdminMenu() {
             <h2>گروه‌های افزودنی</h2>
             <button
               className="admin-primary"
-              onClick={() => void groupAction()}
+              onClick={() => setEditor({ kind: 'group' })}
             >
               <Plus />
               گروه
@@ -422,26 +509,37 @@ export default function AdminMenu() {
             <div className="option-group" key={g.id}>
               <header>
                 <span>
-                  <strong>{g.name}</strong>
+                  <strong>
+                    {displayText(g.name)}
+                    {!g.isActive && ' (غیرفعال)'}
+                  </strong>
                   <small>
                     {g.selectionType === 'single' ? 'تک‌انتخابی' : 'چندانتخابی'}{' '}
                     · {g.isRequired ? 'اجباری' : 'اختیاری'}
                   </small>
                 </span>
-                <button onClick={() => void groupAction(g)}>
+                <button
+                  aria-label={'ویرایش گروه ' + g.name}
+                  onClick={() => setEditor({ kind: 'group', row: g })}
+                >
                   <Edit3 />
                 </button>
-                <button onClick={() => void optionAction(g)}>
+                <button onClick={() => setEditor({ kind: 'option', group: g })}>
                   <Plus />
                   افزودنی
                 </button>
               </header>
               {g.options.map((o) => (
                 <div key={o.id}>
-                  <span>{o.name}</span>
+                  <span>{displayText(o.name)}</span>
                   <b>{formatPrice(o.priceDeltaToman)}</b>
                   <em>{o.isActive ? 'فعال' : 'غیرفعال'}</em>
-                  <button onClick={() => void optionAction(g, o)}>
+                  <button
+                    aria-label={'ویرایش ' + o.name}
+                    onClick={() =>
+                      setEditor({ kind: 'option', group: g, row: o })
+                    }
+                  >
                     <Edit3 />
                   </button>
                 </div>
@@ -451,12 +549,20 @@ export default function AdminMenu() {
         </section>
       )}
       {product && data && (
-        <dialog open className="admin-overlay">
+        <AdminDialog
+          label={product.id ? 'ویرایش محصول' : 'محصول جدید'}
+          onDismiss={() => {
+            setProductError('');
+            setProduct(null);
+          }}
+        >
           <form className="admin-modal" onSubmit={saveProduct}>
             <header>
               <h2>{product.id ? 'ویرایش محصول' : 'محصول جدید'}</h2>
               <button
                 type="button"
+                className="icon-control"
+                aria-label="بستن فرم محصول"
                 onClick={() => {
                   setProductError('');
                   setProduct(null);
@@ -478,10 +584,13 @@ export default function AdminMenu() {
                 />
               </label>
               <label>
-                اسلاگ
+                آدرس انگلیسی محصول
                 <input
-                  required
-                  pattern="[a-z0-9-]+"
+                  dir="ltr"
+                  required={!!product.id}
+                  maxLength={120}
+                  placeholder="ساخت خودکار"
+                  pattern="[a-z0-9\-]+"
                   value={product.slug}
                   onChange={(e) =>
                     setProduct({ ...product, slug: e.target.value })
@@ -498,7 +607,7 @@ export default function AdminMenu() {
                 >
                   {data.categories.map((c) => (
                     <option value={c.id} key={c.id}>
-                      {c.name}
+                      {displayText(c.name)}
                     </option>
                   ))}
                 </select>
@@ -507,7 +616,7 @@ export default function AdminMenu() {
                 قیمت تومان
                 <input
                   type="number"
-                  min={product.isAvailable ? 1 : 0}
+                  min={1}
                   required
                   value={product.priceToman}
                   onChange={(e) =>
@@ -533,32 +642,26 @@ export default function AdminMenu() {
                   }
                 />
               </label>
-              <label className="wide">
-                تصاویر غذا
-                <small>
-                  حداکثر ۱۲ تصویر، هر آدرس در یک سطر. اولین تصویر در منو نمایش
-                  داده می‌شود.
-                </small>
-                <textarea
-                  rows={3}
-                  dir="ltr"
-                  placeholder="/images/tehran/koobideh.webp"
-                  value={product.images.map((image) => image.url).join('\n')}
-                  onChange={(event) =>
-                    setProduct({
-                      ...product,
-                      images: event.target.value
-                        .split('\n')
-                        .map((url, index) => ({
-                          url,
-                          altText: product.title,
-                          sortOrder: index,
-                          isPrimary: index === 0,
-                        })),
-                    })
-                  }
-                />
-              </label>
+              <PhotoEditor
+                urls={product.images.map((i) => i.url)}
+                disabled={savingProduct}
+                setUploading={setUploading}
+                onChange={(urls) =>
+                  setProduct((p) =>
+                    p
+                      ? {
+                          ...p,
+                          images: urls.map((url, index) => ({
+                            url,
+                            altText: p.title,
+                            isPrimary: index === 0,
+                            sortOrder: index,
+                          })),
+                        }
+                      : null,
+                  )
+                }
+              />
               <label className="wide">
                 توضیح کوتاه
                 <input
@@ -621,7 +724,7 @@ export default function AdminMenu() {
                       setProduct({ ...product, isFeatured: e.target.checked })
                     }
                   />
-                  ویژه
+                  پرطرفدارها
                 </label>
               </div>
               <fieldset className="wide">
@@ -647,7 +750,7 @@ export default function AdminMenu() {
                         })
                       }
                     />
-                    {g.name}
+                    {displayText(g.name)}
                   </label>
                 ))}
               </fieldset>
@@ -667,11 +770,266 @@ export default function AdminMenu() {
               >
                 انصراف
               </button>
-              <button className="admin-primary">ذخیره محصول</button>
+              <button
+                className="admin-primary"
+                disabled={savingProduct || uploading}
+              >
+                {savingProduct ? (
+                  <KababLoader variant="inline" label="در حال ذخیره" />
+                ) : (
+                  'ذخیره محصول'
+                )}
+              </button>
             </footer>
           </form>
-        </dialog>
+        </AdminDialog>
       )}
     </section>
+  );
+}
+
+type MenuEditor =
+  | { kind: 'category'; row?: Category }
+  | { kind: 'group'; row?: Group }
+  | { kind: 'option'; row?: Option; group: Group };
+
+function CatalogEditor({
+  item,
+  close,
+  saved,
+}: {
+  item: MenuEditor;
+  close: () => void;
+  saved: () => void;
+}) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [single, setSingle] = useState(
+    item.kind === 'group' && item.row?.selectionType === 'single',
+  );
+  const label =
+    (item.row ? 'ویرایش ' : 'ساخت ') +
+    { category: 'دسته', group: 'گروه افزودنی', option: 'افزودنی' }[item.kind];
+  const dismiss = () => {
+    if (!busy) close();
+  };
+  async function submit(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const fields = new FormData(e.currentTarget);
+    const textField = (key: string) => {
+      const value = fields.get(key);
+      return typeof value === 'string' ? value.trim() : '';
+    };
+    const base = {
+      name: textField('name'),
+      sortOrder: Number(fields.get('sort')),
+      isActive: fields.has('active'),
+    };
+    if (!base.name) {
+      setError('نام را وارد کنید');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      if (item.kind === 'category') {
+        const payload = {
+          ...base,
+          slug:
+            textField('slug') || 'category-' + crypto.randomUUID().slice(0, 8),
+          description: textField('description') || null,
+        };
+        if (item.row) await adminApi.updateCategory(item.row.id, payload);
+        else await adminApi.createCategory(payload);
+      } else if (item.kind === 'group') {
+        const required = fields.has('required');
+        const min = single ? Number(required) : Number(fields.get('min'));
+        const max = single
+          ? 1
+          : fields.get('max')
+            ? Number(fields.get('max'))
+            : null;
+        if (max !== null && max < min) {
+          setError('حداکثر انتخاب نباید کمتر از حداقل باشد');
+          return;
+        }
+        const payload = {
+          ...base,
+          selectionType: single ? 'single' : 'multiple',
+          isRequired: required || min > 0,
+          minSelect: required ? Math.max(1, min) : min,
+          maxSelect: max,
+        };
+        if (item.row) await adminApi.updateOptionGroup(item.row.id, payload);
+        else await adminApi.createOptionGroup(payload);
+      } else {
+        const payload = {
+          ...base,
+          priceDeltaToman: Number(fields.get('price')),
+        };
+        if (item.row) await adminApi.updateOption(item.row.id, payload);
+        else await adminApi.createOption(item.group.id, payload);
+      }
+      saved();
+    } catch {
+      setError('ذخیره انجام نشد، اطلاعات فرم را بررسی کنید');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AdminDialog label={label} onDismiss={dismiss}>
+      <form className="admin-modal" onSubmit={submit}>
+        <header>
+          <h2>{label}</h2>
+          <button
+            type="button"
+            className="icon-control"
+            disabled={busy}
+            onClick={dismiss}
+            aria-label="بستن"
+          >
+            <X />
+          </button>
+        </header>
+        {item.kind === 'option' && <p>گروه {displayText(item.group.name)}</p>}
+        <div className="form-grid">
+          <label>
+            نام
+            <input
+              name="name"
+              required
+              maxLength={item.kind === 'category' ? 120 : 160}
+              defaultValue={item.row?.name}
+            />
+          </label>
+          <label>
+            ترتیب نمایش
+            <input
+              name="sort"
+              type="number"
+              min={-10000}
+              max={10000}
+              required
+              defaultValue={item.row?.sortOrder ?? 0}
+            />
+          </label>
+          {item.kind === 'category' && (
+            <>
+              <label className="wide">
+                آدرس انگلیسی دسته
+                <input
+                  name="slug"
+                  placeholder="ساخت خودکار"
+                  required={!!item.row}
+                  dir="ltr"
+                  pattern="[a-z0-9\-]+"
+                  maxLength={120}
+                  defaultValue={item.row?.slug}
+                />
+              </label>
+              <label className="wide">
+                توضیحات
+                <textarea
+                  name="description"
+                  maxLength={1000}
+                  defaultValue={item.row?.description ?? ''}
+                />
+              </label>
+            </>
+          )}
+          {item.kind === 'option' && (
+            <label className="wide">
+              مبلغ افزوده به قیمت غذا (تومان)
+              <input
+                type="number"
+                min={0}
+                max={1000000000}
+                required
+                name="price"
+                defaultValue={item.row?.priceDeltaToman ?? 0}
+              />
+            </label>
+          )}
+          {item.kind === 'group' && (
+            <>
+              <label className="wide">
+                نوع انتخاب
+                <select
+                  value={single ? 'single' : 'multiple'}
+                  onChange={(e) => setSingle(e.target.value === 'single')}
+                >
+                  <option value="single">تک‌انتخابی</option>
+                  <option value="multiple">چندانتخابی</option>
+                </select>
+              </label>
+              {!single && (
+                <>
+                  <label>
+                    حداقل انتخاب
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      name="min"
+                      defaultValue={item.row?.minSelect ?? 0}
+                    />
+                  </label>
+                  <label>
+                    حداکثر انتخاب
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      name="max"
+                      placeholder="بدون محدودیت"
+                      defaultValue={item.row?.maxSelect ?? ''}
+                    />
+                  </label>
+                </>
+              )}
+            </>
+          )}
+          <div className="check-row wide">
+            <label>
+              <input
+                type="checkbox"
+                name="active"
+                defaultChecked={item.row?.isActive ?? true}
+              />
+              فعال
+            </label>
+            {item.kind === 'group' && (
+              <label>
+                <input
+                  type="checkbox"
+                  name="required"
+                  defaultChecked={item.row?.isRequired}
+                />
+                انتخاب اجباری
+              </label>
+            )}
+          </div>
+        </div>
+        {error && (
+          <p className="admin-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer>
+          <button type="button" disabled={busy} onClick={dismiss}>
+            انصراف
+          </button>
+          <button className="admin-primary" disabled={busy}>
+            {busy ? (
+              <KababLoader variant="inline" label="در حال ذخیره" />
+            ) : (
+              'ذخیره'
+            )}
+          </button>
+        </footer>
+      </form>
+    </AdminDialog>
   );
 }
